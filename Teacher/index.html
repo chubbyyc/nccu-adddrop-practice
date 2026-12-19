@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>加簽暨退課審核（教師端示意）</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <link rel="stylesheet" href="../Styles/style.css">
+    <link rel="stylesheet" href="../Styles/table.css">
+    <link rel="stylesheet" href="../Styles/tab.css">
+</head>
+<body>
+    <nav class="navbar navbar-dark nav-bg px-5">
+        <span class="navbar-brand text-light">加簽暨退課審核（教師端示意）</span>
+        <a class="nav-link text-light" href="../Main/RegSub">切換為學生</a>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row justify-content-md-center mx-lg-1 mt-4">
+            <div class="col-md-10 alert alert-secondary shadow-sm rounded">
+                學校尚未公布授課教師的審核畫面，本頁只用來示意老師審核的步驟：老師對每一筆申請選擇「同意」或「不同意」，學生端的審核狀態就會跟著改變。
+            </div>
+        </div>
+        <div class="row justify-content-md-center mx-lg-1 my-3">
+            <div class="col-md-12">
+                <div class="tabs-page">
+                    <ul class="nav nav-tabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" data-kind="cal" type="button" role="tab">加簽申請</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" data-kind="cdl" type="button" role="tab">退課申請</button>
+                        </li>
+                    </ul>
+                    <div class="tab-content">
+                        <div id="listDiv" class="mt-3"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="rejectModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">不同意的原因</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <textarea id="rejectReason" class="form-control" rows="3" maxlength="80" placeholder="例如：修課人數已達上限"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="rejectOk">不同意</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer text-center text-small">
+        <div class="practice-bar mb-1">此為政大學生會製作的練習網站，資料皆為虛構，與正式選課無關。</div>
+        Copyright© 2025 National Chengchi University All Rights Reserved.
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../Scripts/data/courses.js"></script>
+    <script src="../Scripts/data/data.js"></script>
+    <script src="../Scripts/mock-server.js"></script>
+    <script>
+        var kind = 'cal';
+        var P = window.PracticeStore;
+        var esc = function (s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+        function draw() {
+            var list = P.get()[kind];
+            var word = kind === 'cal' ? '加簽' : '退課';
+            if (!list.length) {
+                document.getElementById('listDiv').innerHTML =
+                    '<div class="mx-lg-1 px-4"><div class="border rounded bg-light text-center my-3" style="padding: 3.5rem 1rem;">目前沒有學生的' + word + '申請。<br>請先切換為學生，在「' + word + '清單」送出申請。</div></div>';
+                return;
+            }
+            var rows = list.map(function (r) {
+                var c = P.course(r.code);
+                var action = r.status === P.ST.PENDING
+                    ? '<button type="button" class="btn btn-sm btn-outline-success me-1" onclick="decide(\'' + r.code + '\', true)">同意</button>' +
+                      '<button type="button" class="btn btn-sm btn-outline-danger" onclick="askReject(\'' + r.code + '\')">不同意</button>'
+                    : '<span class="text-muted">已審核</span>';
+                return '<tr><td>' + r.code + '</td><td>' + esc(c.name) + '</td><td class="text-nowrap">' + esc(c.time) + '</td>' +
+                    '<td>' + STUDENT.id + '</td><td class="text-nowrap">' + esc(STUDENT.name) + '</td><td class="text-nowrap">' + esc(STUDENT.dept) + '</td>' +
+                    '<td style="min-width: 160px;">' + esc(r.reason) + '</td><td>' + esc(r.time) + '</td>' +
+                    '<td class="text-nowrap">' + esc(r.status) + (r.note ? '<div class="small text-muted">' + esc(r.note) + '</div>' : '') + '</td>' +
+                    '<td class="text-nowrap">' + action + '</td></tr>';
+            }).join('');
+            document.getElementById('listDiv').innerHTML =
+                '<div class="table-responsive my-3"><table class="table regcourse-table table-striped bg-white"><thead><tr>' +
+                '<th class="text-nowrap">科目代號</th><th>科目名稱</th><th class="text-nowrap">上課時間</th><th>學號</th><th>姓名</th><th>系級</th><th>' + word + '理由</th><th>申請時間</th><th>目前狀態</th><th>審核</th>' +
+                '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+        }
+
+        function decide(code, approve, note) {
+            P.review(kind, code, approve, note);
+            draw();
+        }
+
+        var rejectCode = null;
+        var rejectModal = new bootstrap.Modal(document.getElementById('rejectModal'));
+        function askReject(code) {
+            rejectCode = code;
+            document.getElementById('rejectReason').value = '';
+            rejectModal.show();
+        }
+        document.getElementById('rejectOk').addEventListener('click', function () {
+            rejectModal.hide();
+            decide(rejectCode, false, document.getElementById('rejectReason').value.trim());
+        });
+
+        document.querySelectorAll('[data-kind]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('[data-kind]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+                kind = btn.dataset.kind;
+                draw();
+            });
+        });
+        window.addEventListener('storage', draw); // 學生端在另一個分頁送出申請時自動更新
+        draw();
+    </script>
+</body>
+</html>

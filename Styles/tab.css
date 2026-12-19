@@ -1,0 +1,54 @@
+:root {
+    --tableMain: #30659f;
+    --main: #17a2b8;
+    --secondary: #BDC4D0;
+    --border: #dee2e6;
+}
+
+.tabs-page > .nav-tabs {
+    min-height: 50px;
+    margin: 0;
+    padding-left: 15px;
+    text-align: left;
+    cursor: auto;
+    border: none;
+    z-index: 1;
+}
+
+.tabs-page > .nav-tabs li[role=presentation] {
+    height: 50px;
+    border: none;
+}
+
+.tabs-page > .nav-tabs li[role=presentation]:not(:last-child) {
+    margin-right: 1.5em;
+}
+
+.tabs-page > .nav-tabs li[role=presentation] button[role=tab] {
+    height: 50px;
+    padding: 0px;
+    font-size: 1em;
+    font-weight: bold;
+    text-transform: none;
+    text-align: center;
+    letter-spacing: 2px;
+    color: var(--secondary);
+    background: none;
+    border: none;
+    line-height: 50px;
+    transition: color 0.3s ease, box-shadow 0.2s ease;
+}
+
+.tabs-page > .nav-tabs li[role=presentation] button[role=tab]:hover {
+    color: var(--main);
+}
+
+.tabs-page > .nav-tabs li[role=presentation] button.active {
+    color: var(--main);
+    box-shadow: inset 0 -2px 0 var(--main);
+}
+
+.tabs-page > .tab-content {
+    margin: 0 1em;
+    border-top: 1px solid var(--border);
+}

@@ -1,0 +1,40 @@
+:root {
+    --tableMain: #30659f;
+    --border: #dee2e6;
+}
+
+.regcourse-table > thead tr {
+    border-top: 1px solid var(--border);
+    border-bottom: 2px solid var(--border);
+}
+
+.regcourse-table > thead th,
+.regcourse-table td:before {
+    font-weight: bold;
+    color: var(--tableMain);
+    vertical-align: middle;
+}
+
+.regcourse-table > tbody > tr {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+.regcourse-table > thead th,
+.regcourse-table > tbody td {
+    font-size: 1em;
+    padding: 0.8em !important;
+}
+
+.regcourse-table .cell-xs {
+    max-width: 56px !important;
+}
+
+.regcourse-table .cell-s {
+    max-width: 80px !important;
+}
+
+.regcourse-table .last-col-wide {
+    min-width: 240px;
+    white-space: normal;
+}

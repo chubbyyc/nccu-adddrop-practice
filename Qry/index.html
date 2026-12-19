@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>課程查詢（練習網站）</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../Styles/style.css">
+    <link rel="stylesheet" href="../Styles/table.css">
+</head>
+<body>
+    <nav class="navbar navbar-dark nav-bg px-5">
+        <span class="navbar-brand text-light">課程查詢</span>
+    </nav>
+    <div class="container-fluid px-lg-5 mt-4">
+        <div class="alert alert-secondary shadow-sm">
+            正式的「課程查詢」是另一個網站。這裡列出練習網站裡可以加簽、退課的科目，資料來自教務處提供的測試資料。
+        </div>
+        <input id="q" class="form-control mb-3" style="max-width: 420px;" placeholder="輸入科目名稱、授課教師或科目代號">
+        <div class="table-responsive">
+            <table class="table regcourse-table table-striped bg-white">
+                <thead><tr>
+                    <th>科目代號</th><th>科目名稱</th><th>授課教師</th><th>上課時間</th>
+                    <th>是否開放加簽</th><th>加簽確認方式</th><th>退選確認方式</th><th>先修科目</th><th>備註</th>
+                </tr></thead>
+                <tbody id="rows"></tbody>
+            </table>
+        </div>
+    </div>
+    <footer class="footer text-center text-small">
+        <div class="practice-bar mb-1">此為政大學生會製作的練習網站，畫面參照學校選課系統，資料皆為虛構，與正式選課無關。</div>
+        Copyright© 2025 National Chengchi University All Rights Reserved.
+    </footer>
+    <script src="../Scripts/data/courses.js"></script>
+    <script>
+        var esc = function (s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        function draw(q) {
+            var html = '';
+            Object.keys(COURSE_CATALOG).forEach(function (code) {
+                var c = COURSE_CATALOG[code];
+                if (q && code.indexOf(q) < 0 && c.name.indexOf(q) < 0 && c.teacher.indexOf(q) < 0) return;
+                var note = [c.ended ? '課程已結束' : '', c.canDrop ? '' : '不可退選'].filter(Boolean).join('、');
+                html += '<tr><td>' + code + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.teacher) + '</td><td>' + esc(c.time) +
+                    '</td><td>' + (c.openSign ? '是' : '否') + '</td><td>' + esc(c.addConfirm) + '</td><td>' + esc(c.dropConfirm) +
+                    '</td><td class="small">' + esc(c.prereq) + '</td><td>' + note + '</td></tr>';
+            });
+            document.getElementById('rows').innerHTML = html || '<tr><td colspan="9" class="text-center">查無資料</td></tr>';
+        }
+        document.getElementById('q').addEventListener('input', function (e) { draw(e.target.value.trim()); });
+        draw('');
+    </script>
+</body>
+</html>

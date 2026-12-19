@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="zh-Hant-TW"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>政大選課系統 NCCU Course Selection System</title>
+
+    <!-- Bootstrap  v5.3.3-->
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <!-- Fontawesome v6.6.0-->
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <!-- custom style sheet -->
+    <link rel="stylesheet" type="text/css" href="../Styles/login.css">
+</head>
+
+<body>
+    <form id="loginForm" method="post">
+        <div class="container-lg">
+            <div id="wrapper" class="wrapper d-lg-flex">
+
+                <!-- 右邊區塊 -->
+                <div class="col-lg-6 col-xl-7 p-xl-2" id="SCS_info_box">
+                    <nav class="navbar navbar-expand-lg">
+                        <h1 class="fs-2 fw-bold d-inline-block">國立政治大學 選課系統</h1>
+                        <div class="d-inline-block ms-5">
+                            <i class="fas fa-globe text-secondary"></i><a class="px-2 link-secondary" href="javascript:void(0)">繁體中文</a>
+                            <i class="fas fa-globe text-secondary"></i><a class="px-2 link-secondary" href="javascript:void(0)">English</a>
+                        </div>
+                        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarToggleExternalContent" aria-controls="navbarToggleExternalContent" aria-expanded="false" aria-label="Toggle navigation">
+                            <span class="navbar-toggler-icon"></span>
+                        </button>
+                    </nav>
+
+                    
+
+                    <div class="collapse show ms-3" id="navbarToggleExternalContent">
+                        <ul>
+                            <li>
+                                <a href="http://www.emba.sys.nccu.edu.tw/" target="_blink">經營管理碩士學程（EMBA）選課系統</a><span class="text-danger">（限 Chrome 瀏覽器）</span>
+                            </li>
+                            <li>
+                                <a href="https://i.nccu.edu.tw/Login.aspx?ReturnUrl=https://sgnweb.nccu.edu.tw/EXCourseIStu/Login.aspx&amp;stanum=ldap&amp;sid=197&amp;lan=zh-TW" target="_blink">校際選課申請系統（本校生）</a>
+                                <i class="fas fa-info-circle ms-3 me-1"></i><a href="https://aca.nccu.edu.tw/db/upload/本校生校際選課系統操作說明.pdf" target="_blank">操作手冊</a>
+                            </li>
+                            <li>
+                                <a href="https://sgnweb.nccu.edu.tw/EXCourseOStu/Login.aspx" target="_blink">校際選課申請系統（外校生）</a>
+                                <i class="fas fa-info-circle ms-3 me-1"></i><a href="https://aca.nccu.edu.tw/db/upload/外校生校際選課系統操作說明.pdf" target="_blank">操作手冊</a>
+                            </li>
+                            <li>
+                                <a href="https://i.nccu.edu.tw/sso_app/NewMoltkeSSO.aspx?sid=90" target="_blink">學生超減修習學分數申請</a>
+                            </li>
+                            <li>
+                                <a href="https://i.nccu.edu.tw/sso_app/NewMoltkeSSO.aspx?sid=176" target="_blink">學生出國選課申請系統</a>
+                            </li>
+                        </ul>
+                        <hr>
+                    </div>
+                    <div>
+                        <div class="fw-bold"><i class="fas fa-info-circle me-1"></i>新生預設密碼：</div>
+                        <ul class="mb-1">
+                            <li>本國籍學生：身分證字號含英文字母大寫前六碼加上出生月日（四碼），共十碼。</li>
+                            <li>僑生、港澳生、陸生及外國學生：nccu（小寫）加上出生月日（四碼），共八碼。</li>
+                        </ul>
+                        <div class="fw-bold ms-2 text-danger"><i class="fas fa-exclamation-circle px-2"></i>若使用預設密碼登入，請務必先至政大 WebMail 修改密碼。</div>
+                    </div>
+                </div>
+                <!-- 右邊區塊 end -->
+                <!-- 左邊區塊 -->
+                <div class="bg-login col-lg-6 col-xl-5 py-lg-4 d-flex flex-column justify-content-center align-content-round rounded shadow">
+
+                    <div class="fs-5 text-center flex-fill mt-2 mb-5 my-lg-0">
+                        <a class="link-light link-offset-3-hover link-underline-light link-underline-opacity-0 link-underline-opacity-75-hover" href="http://aca.nccu.edu.tw/p3-register_choose.asp">說明</a>
+                        ｜
+                        <a class="link-light link-offset-3-hover link-underline-light link-underline-opacity-0 link-underline-opacity-75-hover" href="https://aca.nccu.edu.tw/zh/服務項目/選課/本校選課-整合" target="_blank">選課訊息</a>
+                        ｜
+                        <a class="link-light link-offset-3-hover link-underline-light link-underline-opacity-0 link-underline-opacity-75-hover" href="https://www.nccu.edu.tw/" target="_blank">政大首頁</a>
+                    </div>
+
+                    <div class="align-self-center flex-fill px-4">
+                        <h5 class="text-center fs-bold">----- 請使用NCCU電子郵件帳號登入 -----</h5>
+                        <p class="text-center text-warning">為確保選課系統功能完整相容，限用Chrome、Edge瀏覽器，並請勿使用行動通訊器材。</p>
+
+                        <div class="mb-3">
+                            <div class="mt-4">
+                                
+                                <input type="text" name="LDAPTB" class="form-control" id="LDAPTB" placeholder="帳號／學號" value="113999001" style="">
+                                <div class="fs-4">@nccu.edu.tw</div>
+                            </div>
+                            <div class="mt-4">
+                                <input type="password" name="passTB" class="form-control" id="passTB" value="practice" placeholder="密碼" style="">
+                            </div>
+
+                            <div class="text-center mt-5">
+                                <a class="btn btn-warning px-3" id="loginBtn" href="javascript:void(0);" onclick="submitForm()">登入</a>
+                            </div>
+
+                        </div>
+                        <div>
+                            <label style="color: orangered;"></label>
+                        </div>
+
+                        <span style="color: white;">練習網站：帳號密碼已填好，直接按「登入」即可。請勿在此輸入你真正的密碼。</span>
+
+                        <div class="systemCloseAnnounDisCtrl" style="display: block;">
+                            <span></span>
+                        </div>
+
+                        <div class="systemClose23AnnounDisCtrl" style="display: block;">
+                            <span></span>
+                        </div>
+
+                        <div class="systemCloseAssignAnnounDisCtrl" style="display: block;">
+                            <span></span>
+                        </div>
+
+                        <div class="regAnnounDisCtrl" style="display: block;">
+                            <span></span>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+            <!-- 左邊區塊 end -->
+
+        </div>
+        <!-- .wrapper -->
+        <!-- .container -->
+    </form>
+
+
+    <footer class="footer text-center text-small">
+        <div class="practice-bar mb-1">此為政大學生會製作的練習網站，畫面參照學校選課系統，資料皆為虛構，與正式選課無關。</div>
+        Copyright© 2025 National Chengchi University All Rights Reserved.
+    </footer>
+
+    <!-- Bootstrap v5.3.3 -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- custom js -->
+    
+
+    <script>
+    (function () {
+        var realFetch = window.fetch.bind(window);
+        window.fetch = function (url, opts) {
+            var name = String(url).split('/').pop();
+            if (name === 'ChkLogin') return Promise.resolve(new Response(JSON.stringify({ success: true, alertTag: '1', redirectUrl: '../Main/RegSub' })));
+            if (name === 'LogoutOldUser') return Promise.resolve(new Response(JSON.stringify({ success: true })));
+            return realFetch(url, opts);
+        };
+    })();
+    </script>
+    <script language="javascript">
+
+    // 20261203 關閉登入時不送出
+    var loginClosed = false;
+
+    function submitForm() {
+
+        if (loginClosed) {
+            return;
+        }
+
+        var passwordField = document.getElementById('passTB');
+        var password = passwordField.value;
+
+        // 對密碼進行轉義
+        var escapedPassword = escapeSpecialChars(password);
+
+        // 將轉義後的密碼重新設置回輸入框
+        passwordField.value = escapedPassword;
+
+        fetch('/RegCourseMVCD/Home/ChkLogin', {
+            method: 'POST',
+            body: new FormData(document.getElementById('loginForm'))
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.alertTag == "1") {
+                    window.location.href = data.redirectUrl;
+
+                } else if (data.success && data.alertTag == "2") {
+                    if (confirm(data.errorMessage)) {
+                        // 如果用戶確認登出舊使用者，發送登出舊使用者的請求
+                        logoutOldUser(() => {
+                            document.getElementById('loginBtn').click(); // 清除舊用戶 session 並登入新用戶
+                        });
+                    }
+
+                } else if (data.success && data.alertTag == "3") {
+                    alert(data.errorMessage);
+
+                } else if (!data.success) {
+                    window.location.href = data.redirectUrl;
+                }
+            })
+            .catch(error => {
+                console.error('Request failed: ' + error);
+            });
+
+
+    }
+
+    function logoutOldUser(callback) {
+        fetch('/RegCourseMVCD/Home/LogoutOldUser', {
+            method: 'POST',
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    callback(); // 清除舊用戶 session 並執行回調
+                }
+            })
+            .catch(error => console.error('Error during logout old user:', error));
+    }
+
+    function escapeSpecialChars(password) {
+        return password.replace(/[<>&'"]/g, function (match) {
+            switch (match) {
+                case '<': return '&lt;';
+                case '>': return '&gt;';
+                case '&': return '&amp;';
+                case '\'': return '&#39;';
+                case '\"': return '&quot;';
+            }
+        });
+    }
+
+    </script>
+
+
+</body></html>

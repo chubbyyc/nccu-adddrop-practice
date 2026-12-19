@@ -1,0 +1,1664 @@
+<!DOCTYPE html><html lang="zh-Hant-TW"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>政大選課系統 NCCU Course Selection System</title>
+
+    <!-- Bootstrap  v5.3.3-->
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <!-- Fontawesome v6.6.0-->
+    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <!-- custom style sheet -->
+    <link rel="stylesheet" type="text/css" href="../Styles/style.css">
+    <link rel="stylesheet" type="text/css" href="../Styles/table.css">
+    <link rel="stylesheet" type="text/css" href="../Styles/tab.css">
+
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark nav-bg sticky-top px-5" id="mainNav">
+        <div class="container-fluid">
+            <a class="navbar-brand text-light" href="#">
+                <span class="align-middle ms-2">政大選課系統</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
+
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link mx-3 p-2"><span id="spnCountdown">1199</span>秒後自動登出</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-3 p-2" href="https://selectcourse.nccu.edu.tw/remain/" target="_blank">科目餘額查詢</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-3 p-2" href="../Qry/" target="_blank">課程查詢</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-3 p-2" href="https://aca.nccu.edu.tw/zh/服務項目/課程相關資訊/必修科目表查詢2" target="_blank">必修科目查詢</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-3 p-2" href="https://aca.nccu.edu.tw/download/course/course_schedule(1142).pdf" target="_blank">選課日程表</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mx-3 p-2 LogOutBtn" href="#">登出</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Language
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="javascript:void(0)">繁體中文</a></li>
+                            <li><a class="dropdown-item" href="javascript:void(0)">English</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+
+    <div class="container-fluid">
+        <!-- 基本資料 **程式 -->
+        <div class="row justify-content-md-center mx-lg-1">
+            <div class="col-md-10 mt-5">
+                <div class="row mb-3">
+                    <div class="col-3">
+                        <label class="d-inline fs-4 fw-bold">學號：</label>
+                        <div class="d-inline fs-4 fw-bold">113999001</div>
+                    </div>
+                    <div class="col-3">
+                        <label class="d-inline fs-4 fw-bold">姓名：</label>
+                        <div class="d-inline fs-4 fw-bold">練習同學</div>
+
+                    </div>
+                    <div class="col-3">
+                        <label class="d-inline fs-4 fw-bold">系級：</label>
+                        <div class="d-inline fs-4 fw-bold">公行二              </div>
+                    </div>
+                </div>
+                <div class="row my-2">
+                    <div class="col-3 ">
+                        <label class="d-inline fs-6 fw-bolder">雙主修：</label>
+                        <div class="d-inline fs-6"></div>
+                    </div>
+
+                    <div class="col-3 ">
+                        <label class="d-inline fs-6 fw-bolder">輔系一：</label>
+                        <div class="d-inline fs-6"></div>
+                    </div>
+
+                    <div class="col-3 d-none">
+                        <label class="d-inline fs-6 fw-bolder">輔系二：</label>
+                        <div class="d-inline fs-6">                                                                                                                                                                                                        </div>
+                    </div>
+
+                </div>
+                <div class="row my-2 d-none">
+                    <div class="col-3">
+                        <label class="d-inline fs-6 fw-bolder">學程：</label>
+                        <div class="d-inline fs-6">                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    </div>
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+
+        <!-- 問卷加點說明 **程式 -->
+        <div class="row justify-content-md-center mx-lg-1 my-3">
+            <div class="col-md-9 alert alert-secondary shadow-sm rounded" role="alert">
+                <h4 class="fw-bold">問卷加點說明：</h4>
+                <ul>
+                        <li>115/1開放線上填問卷的科目數共8科、所填問卷份數共8份、初選加點總計800點。初選分發學分上限25學分，本學期修習學分上限25學分、下限12學分。</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="row justify-content-md-center mx-lg-1 my-3">
+            <div class="col-md-12">
+
+                <div class="tabs-page">
+                    <!-- 列表tab -->
+                    <ul class="nav nav-tabs" id="myTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="csLoadBtn" onclick="SwitchWindow('cs');" data-bs-toggle="tab" data-bs-target="#cs-tab-pane" type="button" role="tab" aria-controls="cs-tab-pane" aria-selected="true">選課清單</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="wlLoadBtn" onclick="SwitchWindow('wl');" data-bs-toggle="tab" data-bs-target="#wl-tab-pane" type="button" role="tab" aria-controls="wl-tab-pane" aria-selected="false" tabindex="-1">遞補清單</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="cslLoadBtn" onclick="SwitchWindow('csl');" data-bs-toggle="tab" data-bs-target="#csl-tab-pane" type="button" role="tab" aria-controls="csl-tab-pane" aria-selected="false" tabindex="-1">登記清單</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tlLoadBtn" onclick="SwitchWindow('tl');" data-bs-toggle="tab" data-bs-target="#tl-tab-pane" type="button" role="tab" aria-controls="tl-tab-pane" aria-selected="false" tabindex="-1">追蹤清單</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="fdlLoadBtn" onclick="SwitchWindow('fdl');" data-bs-toggle="tab" data-bs-target="#fdl-tab-pane" type="button" role="tab" aria-controls="fdl-tab-pane" aria-selected="false" tabindex="-1">落退選清單</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="calLoadBtn" onclick="SwitchWindow('cal');" data-bs-toggle="tab" data-bs-target="#cal-tab-pane" type="button" role="tab" aria-controls="cal-tab-pane" aria-selected="false" tabindex="-1">加簽清單</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="cdlLoadBtn" onclick="SwitchWindow('cdl');" data-bs-toggle="tab" data-bs-target="#cdl-tab-pane" type="button" role="tab" aria-controls="cdl-tab-pane" aria-selected="false" tabindex="-1">退課清單</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="calcLoadBtn" onclick="SwitchWindow('calc');" data-bs-toggle="tab" data-bs-target="#calc-tab-pane" type="button" role="tab" aria-controls="calc-tab-pane" aria-selected="false" tabindex="-1">加簽暨退課異動紀錄</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="stlLoadBtn" onclick="SwitchWindow('stl');" data-bs-toggle="tab" data-bs-target="#stl-tab-pane" type="button" role="tab" aria-controls="stl-tab-pane" aria-selected="false" tabindex="-1">課表</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <!-- <button class="nav-link" id="disabled-tab" data-bs-toggle="tab" data-bs-target="#disabled-tab-pane" type="button" role="tab" aria-controls="disabled-tab-pane" aria-selected="false" disabled>Disabled</button> -->
+                        </li>
+                    </ul>
+
+                    <div class="tab-content" id="myTabContent">
+                        <!-- 選課清單 -->
+                        <div class="tab-pane fade show active" id="cs-tab-pane" role="tabpanel" aria-labelledby="cs-tab" tabindex="0">
+                            <form id="csForm" method="post" style="display: block;">
+                                <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                    <div class="col-md-10 alert alert-warning shadow-sm rounded" role="alert">
+                                        選課清單：指已選上的課程，包含學系分派、灌檔或轉檔以及登記分發的科目。
+                                    </div>
+                                </div>
+
+                                <!-- 導師 -->
+                                <div class="row mx-lg-1 mb-3 firstOnDisCtrl firstOffDisCtrl secondOnDisCtrl secondOffDisCtrl secondOffCfmDisCtrl printedAddDelDisCtrl addDropOverlappingDisCtrl">
+                                    <div class="col-2 offset-1 fs-5">
+                                        導師：
+                                    </div>
+                                    <div class="col-2 fs-5">
+                                        學輔導師：
+                                    </div>
+                                </div>
+
+                                <div class="row mx-lg-1 px-4">
+                                    <div>
+                                        <button id="csCheckBtn" type="button" class="btn btn-secondary mx-3 secondOffCfmDisCtrl">更新課程檢核</button>
+                                        <button id="csCfmBtn" type="button" class="btn btn-secondary mx-3 TADisCtrl firstOnDisCtrl firstOffDisCtrl secondOnDisCtrl secondOffDisCtrl printedAddDelDisCtrl printedWithdrawalDisCtrl addDropOverlappingDisCtrl">確認我的選課結果</button>
+                                        <a href="/RegCourseMVCD/Images/WithdrawForm.pdf" class="btn btn-secondary mx-3 firstOnDisCtrl firstOffDisCtrl secondOnDisCtrl secondOffDisCtrl secondOffCfmDisCtrl printedAddDelDisCtrl addDropOverlappingDisCtrl" target="_blank">列印停修第二科以上之科目申請書</a>
+                                    </div>
+                                </div>
+
+                                <div id="csDiv" class="table-responsive mb-3"></div>
+
+                                <div class="row mx-lg-1 px-4">
+                                    <div class="text-center mb-3">
+                                        <button id="csSaveBtn" type="button" class="btn btn-secondary mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl secondOffCfmDisCtrl printedAddDelDisCtrl printedWithdrawalDisCtrl">儲存並執行目前設定</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <!-- .tab-pane -->
+                        <!-- 選課清單 end -->
+                        <!-- 遞補清單 -->
+                        <div class="tab-pane fade" id="wl-tab-pane" role="tabpanel" aria-labelledby="wl-tab" tabindex="0">
+                            <form id="wlForm" method="post" style="display: none;">
+                                <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                    <div class="col-md-10 alert alert-warning shadow-sm rounded" role="alert">
+                                        <div class="fw-bold mb-2">總筆數 Total：<span id="wlTotalCnt">-</span></div>
+                                        遞補清單：指經分發落選而進入遞補的科目。初選第一階段分發後不列遞補科目，因此本清單功能於加退選時才具備查詢功能，加退選時『遞補科目＋登記科目』以50科為限。
+                                    </div>
+                                </div>
+
+                                <div id="wlDiv" class="table-responsive mb-3">
+                                    <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                        <div class="col-md-10 alert alert-secondary shadow-sm rounded" role="alert">
+                                            清單加載中，請稍後...
+                                        </div>
+                                    </div>
+
+
+                                </div>
+
+                                <div class="row mx-lg-1 px-4">
+                                    <div class="text-center mb-3">
+                                        <button id="wlSaveBtn" type="button" class="btn btn-secondary mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl printedAddDelDisCtrl">儲存並執行目前設定</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <!-- .tab-pane -->
+                        <!-- 遞補清單 end -->
+                        <!-- 登記清單 -->
+                        <div class="tab-pane fade" id="csl-tab-pane" role="tabpanel" aria-labelledby="csl-tab" tabindex="0">
+                            <form id="cslForm" method="post" style="display: none;">
+                                <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                    <div class="col-md-10 alert alert-warning shadow-sm rounded" role="alert">
+                                        登記清單：預備加入下梯次分發之科目。初選第一及第二階段登記科目以30科為限；加退選時『遞補科目＋登記科目』以50科為限。
+                                    </div>
+                                </div>
+
+                                <div class="row mx-lg-1 mt-1 mb-3">
+                                    <div class="col-auto offset-1 align-self-start fw-bold pt-1">總筆數 Total：<span id="cslTotalCnt">-</span></div>
+                                    <!-- 科目代碼 -->
+                                    <div class="col-4 ms-2 TADisCtrl firstOffDisCtrl secondOffDisCtrl secondOffCfmDisCtrl printedAddDelDisCtrl printedWithdrawalDisCtrl">
+                                        <div class="input-group">
+                                            <input aria-describedby="cslAddBtn" aria-label="請輸入科目代碼（九碼）" class="form-control" id="cslAddTB" maxlength="9" name="cslAddTB" placeholder="請輸入科目代碼（九碼）" type="text" value="">
+                                            <button id="cslAddBtn" class="btn btn-outline-secondary" type="button">加入我的登記清單</button>
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <input checked="checked" class="form-check-input" id="cslAddCB" name="cslAddCB" type="checkbox" value="true"><input name="cslAddCB" type="hidden" value="false">
+                                            <label class="form-check-label text-danger" for="cslAddCB">同時加入我的追蹤清單</label>
+                                        </div>
+                                    </div>
+
+                                    <!-- 批量選課科目代碼 -->
+                                    <div class="col-5 offset-1 TADisCtrl firstOffDisCtrl secondOnDisCtrl secondOffDisCtrl secondOffCfmDisCtrl printedAddDelDisCtrl printedWithdrawalDisCtrl addDropOverlappingDisCtrl">
+                                        <div class="input-group">
+                                            <input aria-describedby="cslAddBatchBtn" aria-label="請輸入批量選課科目代碼" class="form-control" id="cslAddBatchTB" name="cslAddBatchTB" placeholder="請輸入批量選課科目代碼" type="text" value="">
+                                            <button id="cslAddBatchBtn" class="btn btn-outline-secondary" type="button">匯入並取代我的登記清單</button>
+                                        </div>
+
+                                        <div class="text-danger">
+                                            <i class="fa-solid fa-circle-info me-2"></i>使用批量選課時會清除系統登記清單科目資料，並以批量選課科目取代。批量選課科目順序即為志願序。
+                                        </div>
+                                        <div class="text-secondary">
+                                            <i class="fa-solid fa-circle-question me-2"></i>
+                                            <a class="text-secondary" data-bs-toggle="modal" data-bs-target="#cslAddBatchInfoModal" href="">相關說明</a>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="cslSeqDiv" class="row mx-lg-1 px-4 border-top">
+                                    <div class="mt-3 mb-1">
+                                        <button id="cslSeqEditBtn" type="button" class="btn btn-sm btn-outline-secondary mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl printedAddDelDisCtrl">編輯志願序</button>
+                                        <button id="cslSeqSaveBtn" type="button" class="btn btn-sm btn-outline-success mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl printedAddDelDisCtrl d-none">儲存志願序</button>
+                                        <button id="cslSeqCancelBtn" type="button" class="btn btn-sm btn-outline-danger mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl printedAddDelDisCtrl d-none">取消編輯</button>
+                                    </div>
+                                    <p class="text-danger mb-3"><i class="fa-solid fa-circle-info me-2"></i>在進行志願序編輯前，請先儲存當前的設定。如果未儲存，將會遺失目前的所有設定，請謹慎操作。</p>
+                                </div>
+
+                                <div id="cslDiv">
+                                    <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                        <div class="col-md-10 alert alert-secondary shadow-sm rounded" role="alert">
+                                            清單加載中，請稍後...
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                                <div class="row mx-lg-1 px-4">
+                                    <div class="text-center my-3">
+                                        <button id="cslSaveBtn" type="button" class="btn btn-secondary mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl printedAddDelDisCtrl">儲存並執行目前設定</button>
+                                    </div>
+                                </div>
+
+                            </form>
+                        </div>
+                        <!-- .tab-pane -->
+                        <!-- 登記清單 end -->
+                        <!-- 追蹤清單 -->
+                        <div class="tab-pane fade" id="tl-tab-pane" role="tabpanel" aria-labelledby="tl-tab" tabindex="0">
+                            <form id="tlForm" method="post" style="display: none;">
+
+                                <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                    <div class="col-md-10 alert alert-warning shadow-sm rounded" role="alert">
+                                        追蹤清單：學生選課之參考科目。加入追蹤清單的科目數無上限限制。
+                                    </div>
+                                </div>
+
+                                <div class="row mx-lg-1 mt-1 mb-3">
+                                    <!-- 科目代碼 -->
+                                    <div class="col-4 offset-1 TADisCtrl firstOffDisCtrl secondOffDisCtrl secondOffCfmDisCtrl printedAddDelDisCtrl printedWithdrawalDisCtrl">
+                                        <div class="input-group">
+                                            <input aria-describedby="cslAddBtn" aria-label="請輸入科目代碼（九碼）" class="form-control" id="tlAddTB" maxlength="9" name="tlAddTB" placeholder="請輸入科目代碼（九碼）" type="text" value="">
+                                            <button id="tlAddBtn" class="btn btn-outline-secondary" type="button">加入我的追蹤清單</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="tlDiv">
+                                    <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                        <div class="col-md-10 alert alert-secondary shadow-sm rounded" role="alert">
+                                            清單加載中，請稍後...
+                                        </div>
+                                    </div>
+
+
+                                </div>
+
+                                <div class="row mx-lg-1 px-4">
+                                    <div class="text-center my-3">
+                                        <button id="tlSaveBtn" type="button" class="btn btn-secondary mx-3 TADisCtrl">儲存並執行目前設定</button>
+                                    </div>
+                                </div>
+                            </form>
+
+                        </div>
+                        <!-- .tab-pane -->
+                        <!-- 追蹤清單 end -->
+                        <!-- 落退選清單 -->
+                        <div class="tab-pane fade" id="fdl-tab-pane" role="tabpanel" aria-labelledby="fdl-tab" tabindex="0">
+                            <form id="fdlForm" method="post" style="display: none;">
+                                <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                    <div class="col-md-10 alert alert-warning shadow-sm rounded" role="alert">
+                                        落退選清單：包含【我的登記清單】科目經分發的結果、自行退選或刪除之科目。
+                                    </div>
+                                </div>
+
+                                <div id="fdlDiv">
+                                    <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                        <div class="col-md-10 alert alert-secondary shadow-sm rounded" role="alert">
+                                            清單加載中，請稍後...
+                                        </div>
+                                    </div>
+
+
+                                </div>
+                            </form>
+
+                        </div>
+                        <!-- .tab-pane -->
+                        <!-- 落退選清單 end-->
+                        <!--課表-->
+                        <div class="tab-pane fade" id="stl-tab-pane" role="tabpanel" aria-labelledby="stl-tab" tabindex="0">
+                            <form id="stlForm" method="post" style="display: none;">
+                                <br>
+
+                                <div id="stlDiv">
+                                    <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                        <div class="col-md-10 alert alert-secondary shadow-sm rounded" role="alert">
+                                            清單加載中，請稍後...
+                                        </div>
+                                    </div>
+
+
+                                </div>
+
+
+                                <div class="row mx-lg-1 px-4">
+                                    <div class="text-center my-3">
+                                        <input type="button" class="btn btn-secondary mx-3 TADisCtrl" onclick="window.print();return false;" value="列印">
+                                    </div>
+                                </div>
+                            </form>
+
+                        </div>
+
+                        <!--加簽登記-->
+                        <div class="tab-panel" id="" role="tabpanel" aria-labelledby="" tabindex="0">
+                            <form id="calForm" method="post" style="display: none;">
+                                <div class="my-3 p-3 bg-body-tertiary">
+                                    <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                        <div class="col-md-11 alert alert-warning shadow-sm rounded" role="alert">
+                                            <div class="text-danger">
+                                                <i class="fa-solid fa-circle-info me-2"></i>
+                                                
+                                                請務必填寫加簽理由欄位，未填寫者將視同放棄加簽資格。
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="onlineAddDropOffDisCtrl onlineAddDropCfmDisCtrl">
+
+                                        <div class="row mx-lg-1 mt-1 mb-3">
+                                            <div class="col-4 offset-1">
+                                                <label for="calAddTB" class="form-label">請輸入科目代碼（九碼）</label>
+                                                <input class="form-control" id="calAddTB" maxlength="9" name="calAddTB" placeholder="請輸入科目代碼（九碼）" type="text" value="">
+                                            </div>
+                                        </div>
+
+                                        <div class="row mx-lg-1 mt-1 mb-3">
+                                            <div class="col-10 offset-1">
+                                                <label for="calAddReasonTB" class="form-label">請填寫加簽理由</label><small class="text-muted">（限中英數標點符號，80個字以內）</small>
+                                                <textarea class="form-control" cols="6" id="calAddReasonTB" maxlength="80" name="calAddReasonTB" placeholder="請填寫加簽理由！" rows="4"></textarea>
+                                                                                                
+                                            </div>
+                                        </div>
+
+                                        <div class="row mx-lg-1 px-4">
+                                            <div class="text-center mb-3">
+                                                <button id="calAddBtn" type="button" class="btn btn-secondary mx-3">加入我的加簽清單</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="calDiv" class="row mx-lg-1 px-4">
+                                    <p>清單加載中，請稍後...</p>
+
+                                </div>
+
+                                <div class="row mx-lg-1 px-4">
+                                    <div class="text-center mb-3">
+                                        <button id="calSaveBtn" type="button" class="btn btn-secondary mx-3 onlineAddDropOffDisCtrl onlineAddDropCfmDisCtrl">儲存並執行目前設定</button>
+                                    </div>
+                                </div>
+
+                            </form>
+                        </div>
+                        <!--加簽登記 end-->
+                        <!--退課登記-->
+                        <div class="tab-panel" id="" role="tabpanel" aria-labelledby="" tabindex="0">
+                            <form id="cdlForm" method="post" style="display: none;">
+
+                                <div class="my-3 p-3 bg-body-tertiary">
+                                    <div class="row justify-content-md-center mx-lg-1 mt-3">
+                                        <div class="col-md-11 alert alert-warning shadow-sm rounded" role="alert">
+                                            <div class="text-danger">
+                                                <i class="fa-solid fa-circle-info me-2"></i>
+                                                
+                                                請務必填寫退課理由欄位，未填寫者將視同放棄退課資格。
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="onlineAddDropOffDisCtrl onlineAddDropCfmDisCtrl">
+
+                                        <div class="row mx-lg-1 mt-1 mb-3">
+                                            <div class="col-4 offset-1">
+                                                <label for="cdlAddTB" class="form-label">請輸入科目代碼（九碼）</label>
+                                                <input class="form-control" id="cdlAddTB" maxlength="9" name="cdlAddTB" placeholder="請輸入科目代碼（九碼）" type="text" value="">
+
+                                            </div>
+                                        </div>
+
+                                        <div class="row mx-lg-1 mt-1 mb-3">
+                                            <div class="col-10 offset-1">
+                                                <label for="cdlAddReasonTB" class="form-label">請填寫退課理由</label><small class="text-muted">（限中英數標點符號，80個字以內）</small>
+                                                <textarea class="form-control" cols="6" id="cdlAddReasonTB" maxlength="80" name="cdlAddReasonTB" placeholder="請填寫退課理由！" rows="4"></textarea>
+                                                                                                
+
+                                            </div>
+                                        </div>
+
+                                        <div class="row mx-lg-1 px-4">
+                                            <div class="text-center mb-3">
+                                                <button id="cdlAddBtn" type="button" class="btn btn-secondary mx-3">加入我的退課清單</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="cdlDiv" class="row mx-lg-1 px-4">
+                                    <p>清單加載中，請稍後...</p>
+
+
+                                </div>
+
+                                <div class="row mx-lg-1 px-4">
+                                    <div class="text-center mb-3">
+                                        <button id="cdlSaveBtn" type="button" class="btn btn-secondary mx-3 onlineAddDropOffDisCtrl onlineAddDropCfmDisCtrl">儲存並執行目前設定</button>
+
+                                    </div>
+                                </div>
+                            </form>
+
+                        </div>
+                        <!--退課登記 end -->
+
+                        <!--加簽暨退課異動紀錄 -->
+                        <div class="tab-pane fade" id="calc-tab-pane" role="tabpanel" aria-labelledby="calc-tab" tabindex="0">
+                            <form id="calcForm" method="post" style="display: none;">
+                                <div id="calcDiv" class="row mx-lg-1 px-4 mt-3">
+                                    <p>清單加載中，請稍後...</p>
+                                </div>
+                            </form>
+                        </div>
+                        <!--加簽暨退課異動紀錄 end -->
+
+                    </div>
+                </div>
+                <!-- .tabs-page -->
+
+            </div>
+
+
+
+        </div>
+
+    </div>
+    <!-- .container -->
+
+    <div class="tab-pane">
+
+        <!--實習課-->
+        <div class="modal fade" id="chkSubPracLoadBlockUI" tabindex="-1" aria-labelledby="chkSubPracLabel">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="chkSubPracLabel">勾選要加入登記清單的正課/實習課</h5>
+                        <button type="button" class="btn-close CloseBtnRefresh" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="splForm">
+                            <div id="splDiv">
+
+
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary CloseBtnRefresh" data-bs-dismiss="modal">Close</button>
+                        <button id="splAddBtn" type="button" class="btn btn-primary">加入我的登記清單</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!--是否加入追蹤清單-->
+    <div class="modal fade" id="chkTrackingListBlockUI" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">是否要將此科目加入追蹤清單？</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div id="chkTrackingListMsgBody" class="modal-body" style="white-space: pre-line;"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button id="tlChkAddBtn" type="button" class="btn btn-primary">加入我的追蹤清單</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!--是否列印允許修習認定單-->
+    <div class="modal fade" id="chkPrintFormMsgModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="chkPrintFormMsgTitle" class="modal-title">是否列印允許修習認定單？</h5>
+                    <button type="button" class="btn-close CloseBtnRefresh" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div id="chkPrintFormMsgBody" class="modal-body" style="white-space: pre-line;"></div>
+                <div class="modal-footer">
+                    <button id="ChkPrintFormBtn" type="button" class="btn btn-primary">確定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!--選課結果確認-->
+    <div class="modal fade" id="cfmCsMsgModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="cfmCsMsgTitle" class="modal-title">確認我的選課結果</h5>
+                </div>
+                <div id="cfmCsMsgBody" class="modal-body" style="white-space: pre-line;"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" onclick="location.reload();">確認</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!--操作成功 alert-->
+    <div class="modal fade" id="confirmMsgModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="confirmMsgTitle" class="modal-title">操作訊息</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div id="confirmMsgBody" class="modal-body" style="white-space: pre-line;"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!--操作失敗 alert-->
+    <div class="modal fade" id="failMsgModal" tabindex="-1" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="failMsgTitle" class="modal-title">操作失敗</h5>
+                </div>
+                <div id="failMsgBody" class="modal-body" style="white-space: pre-line;"></div>
+                <div class="modal-footer">
+                    <button id="LogOutBtn" type="button" class="btn btn-danger LogOutBtn">Log out</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Modal -->
+    <div class="modal" id="loadingModal" tabindex="-1" role="dialog" aria-labelledby="loadingModalLabel" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-body text-center">
+                    <h5 class="modal-title" id="loadingModalLabel">處理中...</h5>
+                    <div class="spinner-border" role="status">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reserve Information Modal 改好了，原有的js要拔掉 -->
+    <div class="modal fade" id="ReserveInfoModal" tabindex="-1" aria-labelledby="ReserveInfoModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="ReserveInfoTitle" class="modal-title">遞補衝堂時優先保留本課程（說明）</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div id="ReserveInfoBody" class="modal-body">
+                    <ul>
+                        <li class="my-2">（1）時間衝堂：上課時間有相同重複的時段。</li>
+                        <li class="my-2">（2）同一科目不同組衝堂，科目代碼前六碼一樣。</li>
+                        <li class="my-2">（3）同一科目不同組衝堂，科目代碼前三碼一樣，包括：體育必修（002）。</li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal cslAddBatch 批量選課 -->
+    <div class="modal fade" id="cslAddBatchInfoModal" tabindex="-1" aria-labelledby="cslAddBatchInfoModalLabel" aria-hidden="true" role="dialog">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="cslAddBatchInfoTitle" class="modal-title">批量選課（說明）</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div id="cslAddBatchInfoBody" class="modal-body">
+                    <ul>
+                        <li class="my-2">如有使用問題，請使用批量選課協助頁除錯格式：<a href="https://help.opennccu.com" target="_blank">help.opennccu.com</a></li>
+                        <li class="my-2">相關公告與真人客服協助，請洽 <a href="https://www.instagram.com/open.nccu/" target="_blank">instagram.com/open.nccu</a>或洽 <a href="mailto:opennccu@gmail.com" target="_blank">opennccu@gmail.com</a></li>
+                        <li class="my-2">請透過 Open NCCU 排課系統執行批量選課： <a href="https://course.opennccu.com/" target="_blank">https://course.opennccu.com/</a></li>
+                        <li>其他說明：示範期間 113-1 初選階段。加退選時不開放。</li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer text-center text-small">
+        <div class="practice-bar mb-1">此為政大學生會製作的練習網站，畫面參照學校選課系統，資料皆為虛構，與正式選課無關。 <a class="btn btn-outline-secondary ms-2" href="../Teacher/">切換為授課教師</a> <button type="button" class="btn btn-outline-secondary ms-1" onclick="practiceReset()">重設練習資料</button></div>
+        
+    
+
+    <!-- Bootstrap v5.3.3 -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="../Scripts/data/courses.js"></script>
+    <script src="../Scripts/data/data.js"></script>
+    <script src="../Scripts/mock-server.js"></script>
+    <script src="../Scripts/RegCoursePartialViewScript.js"></script>
+    <script src="../Scripts/RegCourseMainScript.js"></script>
+
+    <script type="text/javascript">
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // 登記清單初始化模式為排序模式
+        let cslMode = 'sorting';  // 'sorting' 或 'dragging'
+        tableDragBtnDisCtrl(cslMode);
+
+        const loadingModal = new bootstrap.Modal(document.getElementById("loadingModal"));
+        const chkSubPracLoadBlockUI = new bootstrap.Modal(document.getElementById("chkSubPracLoadBlockUI"));
+        const chkTrackingListBlockUI = new bootstrap.Modal(document.getElementById("chkTrackingListBlockUI"));
+        const chkPrintFormMsgModal = new bootstrap.Modal(document.getElementById("chkPrintFormMsgModal"));
+        const cfmCsMsgModal = new bootstrap.Modal(document.getElementById("cfmCsMsgModal"));
+
+        // 選課清單
+        document.getElementById('csSaveBtn').addEventListener('click', function (e) {
+            if (confirm('確定儲存並執行以上設定？')) {
+                loadingModal.show();
+
+                fetch('/RegCourseMVCD/Main/saveCoursesSelected', {
+                    method: 'POST',
+                    body: new FormData(document.getElementById('csForm'))
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            loadPartialViews(['cs', 'fdl', 'stl'], () => {
+                                loadingModal.hide();
+
+                                if (data.alertTag == "1") {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                }
+                            });
+
+                        } else {
+                            loadingModal.hide();
+                            updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                        }
+                    })
+                    .catch(error => {
+                        loadingModal.hide();
+                        console.error('Request failed: ' + error);
+                    });
+            }
+        });
+
+        
+
+        // 更新課程檢核
+        document.getElementById('csCheckBtn').addEventListener('click', function (e) {
+            loadingModal.show();
+
+            fetch('/RegCourseMVCD/Main/checkCoursesSelected', {
+                method: 'POST'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    loadingModal.hide();
+
+                    if (data.success) {
+                        if (data.alertTag == "1") {
+                            updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                        }
+
+                    } else {
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        // 確認選課結果
+        document.getElementById('csCfmBtn').addEventListener('click', function (e) {
+            loadingModal.show();
+
+            fetch('/RegCourseMVCD/Main/confirmCourseSelected', {
+                method: 'GET'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadingModal.hide();
+                        if (data.alertTag == "1") {
+                            document.getElementById('cfmCsMsgBody').innerText = data.alertMessage;
+                            cfmCsMsgModal.show();
+
+                        }
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        // 遞補清單
+        document.getElementById('wlSaveBtn').addEventListener('click', function (e) {
+            if (confirm('確定儲存並執行以上設定？')) {
+                loadingModal.show();
+
+                fetch('/RegCourseMVCD/Main/saveWaitingList', {
+                    method: 'POST',
+                    body: new FormData(document.getElementById('wlForm'))
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            loadPartialViews(['wl'], () => {
+                                loadingModal.hide();
+
+                                if (data.alertTag == "1") {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                }
+                            });
+
+                        } else {
+                            loadingModal.hide();
+                            updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                        }
+                    })
+                    .catch(error => {
+                        loadingModal.hide();
+                        console.error('Request failed: ' + error);
+                    });
+            }
+        });
+
+        
+
+        // 登記清單（加入）
+        document.getElementById('cslAddBtn').addEventListener('click', function (e) {
+            if (document.getElementById("cslAddTB").value.length == 9) {
+                loadingModal.show();
+
+                fetch('/RegCourseMVCD/Main/addCourseSelectingList', {
+                    method: 'POST',
+                    body: new FormData(document.getElementById('cslForm'))
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            loadPartialViews(['csl', 'tl'], () => {
+                                loadingModal.hide();
+
+                                if (data.alertTag == "1") {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+
+                                } else if (data.alertTag == "2") {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+
+                                    loadPartialViewWithCallback('spl', '_SubPracList', () => {
+                                        chkSubPracLoadBlockUI.show();
+                                    });
+
+                                } else if (data.alertTag == "3") {
+                                    document.getElementById('chkPrintFormMsgTitle').innerText = '是否列印允許修習認定單？';
+                                    document.getElementById('chkPrintFormMsgBody').innerText = data.alertMessage;
+                                    chkPrintFormMsgModal.show();
+                                }
+                                document.getElementById("cslAddTB").value = "";
+                            });
+
+                        } else {
+                            loadingModal.hide();
+                            updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                        }
+                    })
+                    .catch(error => {
+                        loadingModal.hide();
+                        console.error('Request failed: ' + error);
+                    });
+            } else {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '請輸入完整科目代碼（九碼）！');
+            }
+        });
+
+        // 登記清單（批量加入）
+        document.getElementById('cslAddBatchBtn').addEventListener('click', function (e) {
+            if (document.getElementById("cslAddBatchTB").value.length != 0) {
+                loadingModal.show();
+
+                fetch('/RegCourseMVCD/Main/addBatchCourseSelectingList', {
+                    method: 'POST',
+                    body: new FormData(document.getElementById('cslForm'))
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            loadingModal.hide();
+
+                            if (data.alertTag == "0") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+
+                            } else if (data.alertTag == "1") {
+                                loadPartialViews(['csl', 'tl'], () => {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                });
+                            } else if (data.alertTag == "2") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                loadPartialViewWithCallback('spl', '_SubPracList', () => {
+                                    chkSubPracLoadBlockUI.show();
+                                });
+                            } else if (data.alertTag == "3") {
+                                document.getElementById('chkPrintFormMsgTitle').innerText = '是否列印允許修習認定單？';
+                                document.getElementById('chkPrintFormMsgBody').innerText = data.alertMessage;
+                                chkPrintFormMsgModal.show();
+
+                            } else if (data.alertTag == "4") {
+                                document.getElementById('chkPrintFormMsgTitle').innerText = '是否列印允許修習認定單？';
+                                document.getElementById('chkPrintFormMsgBody').innerText = data.alertMessage;
+                                chkPrintFormMsgModal.show();
+
+                                loadPartialViewWithCallback('spl', '_SubPracList', () => {
+                                    chkSubPracLoadBlockUI.show();
+                                });
+                            }
+
+                            document.getElementById("cslAddBatchTB").value = "";
+
+                        } else {
+                            loadingModal.hide();
+                            updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                        }
+                    })
+                    .catch(error => {
+                        loadingModal.hide();
+                        console.error('Request failed: ' + error);
+                    });
+            } else {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '科目代碼字串不得為空白！');
+            }
+        });
+
+        //登記清單（儲存）
+        document.getElementById('cslSaveBtn').addEventListener('click', function (e) {
+            loadingModal.show();
+
+            // 志願序處理
+            let orderedIds = [];
+            let orderedSeqs = [];
+            const rows = document.querySelectorAll('#cslSortable tr');
+            rows.forEach(function (row, index) {
+                orderedIds.push(row.getAttribute('data-id'));
+                orderedSeqs.push(row.querySelectorAll('td')[0].textContent);
+            });
+
+            // 確保表單中沒有已經存在的隱藏欄位，防止重複提交
+            const existingInputs = document.querySelectorAll('input[name^="cslSeqDDL"]');
+            existingInputs.forEach(function (input) {
+                input.remove();
+            });
+
+            // 動態創建隱藏的 input 元素，並把排序的 ID 依次添加
+            orderedIds.forEach(function (id, index) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'cslSeqDDL' + id;
+                input.value = orderedSeqs[index];
+                document.getElementById('cslForm').appendChild(input);
+            });
+
+            fetch('/RegCourseMVCD/Main/saveCourseSelectingList', {
+                method: 'POST',
+                body: new FormData(document.getElementById('cslForm'))
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadPartialViews(['csl', 'tl'], () => {
+                            loadingModal.hide();
+
+                            if (data.alertTag == "1") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                            }
+                        });
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        // 登記清單之志願序編輯
+        document.getElementById('cslSeqEditBtn').addEventListener('click', function () {
+            cslMode = 'dragging';
+            tableDragBtnDisCtrl(cslMode);
+
+            // 對志願序排序（恢復排序）
+            let thElements = document.querySelectorAll('#cslTable thead th');
+            if (thElements.length > 0) {
+                thElements[0].click();
+            }
+
+            // 移除排序功能，新增拖曳功能
+            const table = document.getElementById('cslTable');
+            if (table) {
+                const clonedTable = table.cloneNode(true);
+                table.parentNode.replaceChild(clonedTable, table);
+                initDragTable();
+            }
+        });
+
+        // 登記清單之志願序儲存
+        document.getElementById('cslSeqSaveBtn').addEventListener('click', function () {
+            loadingModal.show();
+
+            let orderedIds = [];
+            let orderedSeqs = [];
+            const rows = document.querySelectorAll('#cslSortable tr');
+            rows.forEach(function (row, index) {
+                orderedIds.push(row.getAttribute('data-id'));
+                orderedSeqs.push(row.querySelectorAll('td')[0].textContent);
+            });
+
+            // 確保表單中沒有已經存在的隱藏欄位，防止重複提交
+            const existingInputs = document.querySelectorAll('input[name^="cslSeqDDL"]');
+            existingInputs.forEach(function (input) {
+                input.remove();
+            });
+
+            // 動態創建隱藏的 input 元素，並把排序的 ID 依次添加
+            orderedIds.forEach(function (id, index) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'cslSeqDDL' + id;
+                input.value = orderedSeqs[index];
+                document.getElementById('cslForm').appendChild(input);
+            });
+
+            fetch('/RegCourseMVCD/Main/saveCourseSelectingList', {
+                method: 'POST',
+                body: new FormData(document.getElementById('cslForm'))
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadPartialViews(['csl'], () => {
+                            loadingModal.hide();
+
+                            if (data.alertTag == "1") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                            }
+                        });
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+
+        });
+
+        // 登記清單之志願序編輯取消
+        document.getElementById('cslSeqCancelBtn').addEventListener('click', function () {
+            loadingModal.show();
+
+            loadPartialViews(['csl'], () => {
+                loadingModal.hide();
+            });
+        });
+
+        // 登記清單 & 追蹤清單（加入實習課）
+        document.getElementById('splAddBtn').addEventListener('click', function (e) {
+            chkSubPracLoadBlockUI.hide();
+
+            loadingModal.show();
+
+            fetch('/RegCourseMVCD/Main/addSubPracList', {
+                method: 'POST',
+                body: new FormData(document.getElementById('splForm'))
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadPartialViews(['csl'], () => {
+                            loadingModal.hide();
+                        });
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        document.querySelectorAll('.CloseBtnRefresh').forEach(function (button) {
+            button.addEventListener('click', function () {
+                loadPartialViews(['csl'], () => {
+                    loadingModal.hide();
+                });
+            });
+        });
+
+        // 追蹤清單（加入）
+        document.getElementById('tlAddBtn').addEventListener('click', function (e) {
+            if (document.getElementById("tlAddTB").value.length == 9) {
+                loadingModal.show();
+
+                fetch('/RegCourseMVCD/Main/addTrackingList', {
+                    method: 'POST',
+                    body: new FormData(document.getElementById('tlForm'))
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            loadPartialViews(['tl'], () => {
+                                loadingModal.hide();
+
+                                if (data.alertTag == "1") {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                    document.getElementById("tlAddTB").value = "";
+
+                                } else if (data.alertTag == "2") {
+                                    document.getElementById('chkTrackingListMsgBody').innerText = data.alertMessage;
+                                    chkTrackingListBlockUI.show();
+                                }
+                            });
+
+                        } else {
+                            loadingModal.hide();
+                            updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                        }
+                    })
+                    .catch(error => {
+                        loadingModal.hide();
+                        console.error('Request failed: ' + error);
+                    });
+            } else {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '請輸入完整科目代碼（九碼）！');
+            }
+        });
+
+        // 追蹤清單（再次確認）
+        document.getElementById('tlChkAddBtn').addEventListener('click', function (e) {
+            chkTrackingListBlockUI.hide();
+            loadingModal.show();
+
+            fetch('/RegCourseMVCD/Main/addTrackingList', {
+                method: 'POST',
+                body: new FormData(document.getElementById('tlForm'))
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadPartialViews(['tl'], () => {
+                            loadingModal.hide();
+
+                            if (data.alertTag == "1") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                document.getElementById("tlAddTB").value = "";
+                            }
+                        });
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        // 追蹤清單（儲存）
+        document.getElementById('tlSaveBtn').addEventListener('click', function (e) {
+            loadingModal.show();
+
+            const formElement = document.getElementById('tlForm');
+            const formData = new FormData(formElement);
+
+            //特殊字元檢查
+            if (hasPotentialInjection(formData)) {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '安全警告', '輸入內容包含不合法的特殊字元 (如 &lt; 或 &gt;)，請修正後再送出！');
+                return; // 結束執行，不執行 fetch
+            }
+
+            fetch('/RegCourseMVCD/Main/saveTrackingList', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadPartialViews(['tl', 'csl'], () => {
+                            loadingModal.hide();
+
+                            if (data.alertTag == "1") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+
+                            } else if (data.alertTag == "2") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                loadPartialViewWithCallback('spl', '_SubPracList', () => {
+                                    chkSubPracLoadBlockUI.show();
+                                });
+                            } else if (data.alertTag == "3") {
+                                document.getElementById('chkPrintFormMsgTitle').innerText = '是否列印允許修習認定單？';
+                                document.getElementById('chkPrintFormMsgBody').innerText = data.alertMessage;
+                                chkPrintFormMsgModal.show();
+
+                            } else if (data.alertTag == "4") {
+                                document.getElementById('chkPrintFormMsgTitle').innerText = '是否列印允許修習認定單？';
+                                document.getElementById('chkPrintFormMsgBody').innerText = data.alertMessage;
+                                chkPrintFormMsgModal.show();
+
+                                loadPartialViewWithCallback('spl', '_SubPracList', () => {
+                                    chkSubPracLoadBlockUI.show();
+                                });
+                            }
+                        });
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        // 追蹤清單（列印允許修習認定單）
+        document.getElementById('ChkPrintFormBtn').addEventListener('click', function (e) {
+            chkPrintFormMsgModal.hide();
+            loadingModal.show();
+
+            fetch('/RegCourseMVCD/Main/getPrintFormList', {
+                method: 'GET'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+
+                        //loadingModal.hide();
+                        //20260319 更新 view
+                        loadPartialViews(['csl'], () => {
+                            loadingModal.hide();
+                        });
+
+                        if (data.alertTag == "1") {
+                            data.alertMessage.forEach(url => {
+                                window.open(url);
+                            });
+                        }
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        // 加簽清單（加入）
+        document.getElementById('calAddBtn').addEventListener('click', function (e) {
+            if (document.getElementById("calAddReasonTB").value.length == 0) {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '請填寫加簽理由！');
+                return;
+            }
+
+            if (document.getElementById("calAddReasonTB").value.length > 80) {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '理由僅限中英數及標點符號，且不可超過80個字！');
+                return;
+            }
+
+            if (document.getElementById("calAddTB").value.length == 9) {
+                loadingModal.show();
+
+                fetch('/RegCourseMVCD/Main/addCourseAddingList', {
+                    method: 'POST',
+                    body: new FormData(document.getElementById('calForm'))
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            loadPartialViews(['cal'], () => {
+                                loadingModal.hide();
+
+                                if (data.alertTag == "1") {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                }
+
+                                document.getElementById("calAddTB").value = "";
+                                document.getElementById("calAddReasonTB").value = "";
+                            });
+
+                        } else {
+                            loadingModal.hide();
+                            updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                        }
+                    })
+                    .catch(error => {
+                        loadingModal.hide();
+                        console.error('Request failed: ' + error);
+                    });
+            } else {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '請輸入完整科目代碼（九碼）！');
+            }
+        });
+
+        //加簽清單（儲存）
+        document.getElementById('calSaveBtn').addEventListener('click', function (e) {
+            loadingModal.show();
+
+            fetch('/RegCourseMVCD/Main/saveCourseAddingList', {
+                method: 'POST',
+                body: new FormData(document.getElementById('calForm'))
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadPartialViews(['cal'], () => {
+                            loadingModal.hide();
+
+                            if (data.alertTag == "1") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                            }
+                        });
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        // 加簽清單（確認加簽）
+        // function confirmCourseAdd(colSub, colSubName) {
+        // 20261207 調整：確認前先預查待確認加簽彼此衝堂，使用者決定後才呼叫正式確認
+        let confirmCourseAddBusy = false;
+
+        // 20261207 抽出正式確認呼叫（原 confirmCourseAdd 內 POST 流程）
+        function executeConfirmCourseAdd(colSub, colSubName) {
+            loadingModal.show();
+
+            return fetch('/RegCourseMVCD/Main/confirmCourseAdd', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ colSub: colSub, colSubName: colSubName })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+
+                        loadPartialViews(['cal', 'cs', 'stl'], () => {
+                            loadingModal.hide();
+                            confirmCourseAddBusy = false;
+
+                            if (data.alertTag == "1") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                            }
+                        });
+
+                    } else {
+                        loadingModal.hide();
+                        confirmCourseAddBusy = false;
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    confirmCourseAddBusy = false;
+                    console.error('Request failed: ' + error);
+                });
+        }
+
+        window.confirmCourseAdd = function(colSub, colSubName) {
+            if (confirmCourseAddBusy) {
+                return;
+            }
+
+            confirmCourseAddBusy = true;
+            loadingModal.show();
+
+            fetch('/RegCourseMVCD/Main/checkPendingCourseConflict', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ colSub: colSub })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    loadingModal.hide();
+
+                    if (!data.success) {
+                        confirmCourseAddBusy = false;
+                        updateAndShowModal('confirmMsgModal', '操作失敗', "無法取得待加簽科目衝堂資料，請稍後重試。");
+                        return;
+                    }
+
+                    let message = "課程編號：" + colSub + '\n\n';
+
+                    if (data.hasConflict) {
+                        message += "此科目與下列尚未完成的「需學生確認」加簽科目衝堂：" + '\n\n';
+
+                        data.conflicts.forEach(function (item, index) {
+                            message += '(' + (index + 1) + ') '
+                                + item.courseKey + ' ' + item.courseName + '\n'
+                                + "上課時間：" + (item.courseTime || '-') + '\n'
+                                + "申請狀態：" + (item.status || '-') + '\n'
+                                + "衝堂原因：" + (item.reason || '-') + '\n\n';
+                        });
+
+                        message += "若本課加簽成功，其他衝堂科目之後確認時，會因衝堂而無法加簽。" + '\n\n'
+                            + "是否仍要確認本課？";
+                    } else {
+                        message += "您確定要加入這門課程嗎？";
+                    }
+
+                    if (confirm(message)) {
+                        executeConfirmCourseAdd(colSub, colSubName);
+                    } else {
+                        confirmCourseAddBusy = false;
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    confirmCourseAddBusy = false;
+                    console.error('Pending conflict query failed: ' + error);
+                    updateAndShowModal('confirmMsgModal', '操作失敗', "無法取得待加簽科目衝堂資料，請稍後重試。");
+                });
+        }
+
+        // 退課清單（加入）
+        document.getElementById('cdlAddBtn').addEventListener('click', function (e) {
+            if (document.getElementById("cdlAddReasonTB").value.length == 0) {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '請填寫退課理由！');
+                return;
+            }
+
+            if (document.getElementById("cdlAddReasonTB").value.length > 80) {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '理由僅限中英數及標點符號，且不可超過80個字！');
+                return;
+            }
+
+            if (document.getElementById("cdlAddTB").value.length == 9) {
+                loadingModal.show();
+
+                fetch('/RegCourseMVCD/Main/addCourseDeletingList', {
+                    method: 'POST',
+                    body: new FormData(document.getElementById('cdlForm'))
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            loadPartialViews(['cdl'], () => {
+                                loadingModal.hide();
+
+                                if (data.alertTag == "1") {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                }
+
+                                document.getElementById("cdlAddTB").value = "";
+                                document.getElementById("cdlAddReasonTB").value = "";
+                            });
+
+                        } else {
+                            loadingModal.hide();
+                            updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                        }
+                    })
+                    .catch(error => {
+                        loadingModal.hide();
+                        console.error('Request failed: ' + error);
+                    });
+            } else {
+                loadingModal.hide();
+                updateAndShowModal('confirmMsgModal', '操作失敗', '請輸入完整科目代碼（九碼）！');
+            }
+        });
+
+        //退課清單（儲存）
+        document.getElementById('cdlSaveBtn').addEventListener('click', function (e) {
+
+            loadingModal.show();
+
+            fetch('/RegCourseMVCD/Main/saveCourseDeletingList', {
+                method: 'POST',
+                body: new FormData(document.getElementById('cdlForm'))
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+
+                        loadPartialViews(['cdl'], () => {
+                            loadingModal.hide();
+
+                            if (data.alertTag == "1") {
+                                updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                            }
+                        });
+
+                    } else {
+                        loadingModal.hide();
+                        updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                    }
+                })
+                .catch(error => {
+                    loadingModal.hide();
+                    console.error('Request failed: ' + error);
+                });
+        });
+
+        // 退課清單（確認退課）
+        window.confirmCourseDelete = function(colSub, colSubName) {
+
+            //20261126 退課確認訊息調整
+            if (confirm('課程編號：' + colSub + '\n' + '您確定要刪除這門課程嗎？')) {
+
+                loadingModal.show();
+
+                fetch('/RegCourseMVCD/Main/confirmCourseDelete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ colSub: colSub, colSubName: colSubName })
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+
+                            loadPartialViews(['cdl', 'cs', 'stl'], () => {
+                                loadingModal.hide();
+
+                                if (data.alertTag == "1") {
+                                    updateAndShowModal('confirmMsgModal', '操作訊息', data.alertMessage);
+                                }
+                            });
+
+                        } else {
+                            loadingModal.hide();
+                            updateAndShowModal('failMsgModal', '操作失敗', '登入逾時，請重新登入！');
+                        }
+                    })
+                    .catch(error => {
+                        loadingModal.hide();
+                        console.error('Request failed: ' + error);
+                    });
+            }
+        }
+
+        // 初始化拖曳功能
+        function initDragTable() {
+            const dragTable = document.getElementById('cslSortable');
+            const saveOrderBtn = document.getElementById('cslSaveBtn');
+
+            if (!dragTable || !saveOrderBtn) {
+                console.error('Error loading partial view.');
+                return;
+            }
+
+            let draggedRow = null;
+
+            dragTable.addEventListener('dragstart', function (event) {
+                if (cslMode !== 'dragging') {
+                    event.preventDefault();
+                    return;
+                }
+
+                draggedRow = event.target;
+                draggedRow.style.opacity = '0.5';
+            });
+
+            dragTable.addEventListener('dragend', function (event) {
+                draggedRow = null;
+                event.target.style.opacity = '';
+            });
+
+            dragTable.addEventListener('dragover', function (event) {
+                event.preventDefault();
+                if (cslMode !== 'dragging') return;
+
+                const targetRow = event.target.closest('tr');
+                if (targetRow && targetRow !== draggedRow) {
+                    targetRow.style.borderTop = '2px solid #000';
+                }
+            });
+
+            dragTable.addEventListener('dragleave', function (event) {
+                const targetRow = event.target.closest('tr');
+                if (targetRow) {
+                    targetRow.style.borderTop = '';
+                }
+            });
+
+            dragTable.addEventListener('drop', function (event) {
+                event.preventDefault();
+                const targetRow = event.target.closest('tr');
+                if (targetRow && targetRow !== draggedRow) {
+                    dragTable.insertBefore(draggedRow, targetRow);
+
+                    targetRow.style.borderTop = '';
+                    updateOrder();
+                }
+            });
+        }
+
+        // 更新志願序編號
+        function updateOrder() {
+            const rows = document.querySelectorAll('#cslSortable tr');
+            rows.forEach(function (row, index) {
+                const volunteerColumn = row.cells[0];
+                if (volunteerColumn) {
+                    volunteerColumn.textContent = index + 1;
+                }
+            });
+        }
+
+    });
+
+    document.querySelectorAll('.LogOutBtn').forEach(button => {
+        button.addEventListener('click', function (event) {
+            event.preventDefault();
+
+            fetch('/RegCourseMVCD/Home/LogoutOldUser', {
+                method: 'POST',
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('登出成功');
+                        window.location.href = '../Home/Index';
+                    }
+                })
+                .catch(error => console.error('Error during logout old user:', error));
+        });
+    });
+    </script>
+
+</body></html>

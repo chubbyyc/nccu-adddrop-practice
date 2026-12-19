@@ -1,0 +1,50 @@
+/* General Settings */
+:root {
+    --white: #EEEEEE;
+    --black: #3A3226;
+    --BGBlue: #17a2b8;
+    --bGWhite: #F2F2F2;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    background: var(--bGWhite);
+    margin-bottom: 3em;
+}
+
+.nav-bg {
+    background-color: var(--BGBlue) !important;
+}
+
+.footer {
+    width: 100%;
+    position: fixed;
+    bottom: 0;
+    padding: 10px;
+    z-index: 10;
+    background: var(--bGWhite);
+    color: var(--black);
+    font-size: 0.9em;
+    word-break: break-all;
+    text-align: center;
+}
+
+/* Modal */
+.modal-body ul li {
+    list-style-type: none;
+}
+
+#cslTable.hide-p th:first-child,
+#cslTable.hide-p td:first-child {
+    display: none !important;
+}
+
+/* 練習版：頁尾多一行說明與兩個按鈕，正式系統沒有 */
+body { margin-bottom: 6em; }
+.practice-bar { font-size: .85em; color: #6c757d; }
+.practice-bar .btn { font-size: .85em; padding: .1em .6em; }

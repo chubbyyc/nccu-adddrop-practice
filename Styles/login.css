@@ -1,0 +1,33 @@
+/* 正式系統的 login.css 抓不到，依截圖重建 */
+body {
+    background: #F2F2F2;
+    margin-bottom: 3em;
+}
+
+.wrapper {
+    margin-top: 60px;
+    gap: 2rem;
+}
+
+#SCS_info_box ul {
+    line-height: 2em;
+}
+
+.bg-login {
+    background: #1f83a0;
+    color: #fff;
+    min-height: 700px;
+    padding: 30px 24px;
+}
+
+.footer {
+    width: 100%;
+    position: fixed;
+    bottom: 0;
+    padding: 10px;
+    background: #F2F2F2;
+    color: #3A3226;
+    font-size: 0.9em;
+}
+.practice-bar { font-size: .85em; color: #6c757d; }
+.bg-login h5 { font-size: 1.15rem; }
