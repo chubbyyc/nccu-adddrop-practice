@@ -9,6 +9,7 @@
     <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <!-- custom style sheet -->
     <link rel="stylesheet" type="text/css" href="../Styles/login.css">
+    <link rel="stylesheet" type="text/css" href="../Styles/practice.css">
 </head>
 
 <body>
@@ -97,7 +98,14 @@
                             <label style="color: orangered;"></label>
                         </div>
 
-                        <span style="color: white;">練習網站：帳號密碼已填好，直接按「登入」即可。請勿在此輸入你真正的密碼。</span>
+                        <div class="practice-login-warning mt-3">
+                            <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>非官方封測參考模擬器</div>
+                            <div>帳號密碼已預填，直接按「登入」即可；<strong>請勿輸入您真正的 NCCU 密碼</strong>。本網站依 2026/12/18 封測站與 12/16 v1 操作說明製作，電算中心仍持續修正中，最終請以正式選課系統為準。</div>
+                            <div class="mt-2 d-flex flex-wrap gap-2">
+                                <a class="btn btn-sm btn-outline-dark" href="../Qry/index.html" target="_blank"><i class="fa-solid fa-magnifying-glass me-1"></i>課程查詢（含選課設定）</a>
+                                <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#practiceSpecModal"><i class="fa-solid fa-circle-info me-1"></i>版本差異說明</button>
+                            </div>
+                        </div>
 
                         <div class="systemCloseAnnounDisCtrl" style="display: block;">
                             <span></span>
@@ -127,12 +135,14 @@
 
 
     <footer class="footer text-center text-small">
-        <div class="practice-bar mb-1">此為政大學生會製作的練習網站，畫面參照學校選課系統，資料皆為虛構，與正式選課無關。</div>
+        <div class="practice-bar mb-1">此為基於政大學生會專案改版之練習網站（封測參考版），畫面參照學校封測站，資料皆為虛構，與正式選課無關。</div>
         Copyright© 2025 National Chengchi University All Rights Reserved.
     </footer>
 
     <!-- Bootstrap v5.3.3 -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../Scripts/simulator-config.js"></script>
+    <script src="../Scripts/practice-ui.js"></script>
     <!-- custom js -->
     
 
@@ -141,7 +151,7 @@
         var realFetch = window.fetch.bind(window);
         window.fetch = function (url, opts) {
             var name = String(url).split('/').pop();
-            if (name === 'ChkLogin') return Promise.resolve(new Response(JSON.stringify({ success: true, alertTag: '1', redirectUrl: '../Main/RegSub' })));
+            if (name === 'ChkLogin') return Promise.resolve(new Response(JSON.stringify({ success: true, alertTag: '1', redirectUrl: '../Main/RegSub.html' })));
             if (name === 'LogoutOldUser') return Promise.resolve(new Response(JSON.stringify({ success: true })));
             return realFetch(url, opts);
         };

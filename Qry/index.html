@@ -3,51 +3,277 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>課程查詢（練習網站）</title>
+    <title>課程查詢與選課設定（練習網站）</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <link rel="stylesheet" href="../Styles/style.css">
     <link rel="stylesheet" href="../Styles/table.css">
+    <link rel="stylesheet" href="../Styles/practice.css">
 </head>
 <body>
     <nav class="navbar navbar-dark nav-bg px-5">
-        <span class="navbar-brand text-light">課程查詢</span>
+        <span class="navbar-brand text-light">課程查詢（含選課設定）</span>
+        <div class="d-flex align-items-center gap-3">
+            <a class="nav-link text-light" href="../Main/RegSub.html">返回選課系統</a>
+        </div>
     </nav>
     <div class="container-fluid px-lg-5 mt-4">
-        <div class="alert alert-secondary shadow-sm">
-            正式的「課程查詢」是另一個網站。這裡列出練習網站裡可以加簽、退課的科目，資料來自教務處提供的測試資料。
+        <div class="alert alert-secondary shadow-sm small">
+            正式的「全校課程查詢系統」為獨立網站。此處列出教務處測試資料（115.10.29）共 164 門課；點擊右側「<strong>⋯</strong>」按鈕可開啟比照官方 12/16 v1 手冊截圖的「<strong>加簽暨退課選課設定</strong>」視窗（含大學英文／體育限額提醒）。
         </div>
-        <input id="q" class="form-control mb-3" style="max-width: 420px;" placeholder="輸入科目名稱、授課教師或科目代號">
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <input id="q" class="form-control" style="max-width: 420px;" placeholder="輸入科目名稱、授課教師或科目代號（九碼）">
+            <span class="small text-muted" id="qryCount">顯示 0 / 0 門</span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3" id="qryFilters">
+            <button type="button" class="btn btn-sm btn-primary qry-filter-chip" data-filter="all">全部</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="openSign">開放加簽</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="closedSign">不開放加簽</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="instantAdd">核定即加簽</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="studentAdd">學生確認加簽</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="instantDrop">核定即退課</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="noDrop">不可退選</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="ended">課程已結束</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="limited">限額課程（大學英文）</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="selected">目前選課清單</button>
+        </div>
+
         <div class="table-responsive">
             <table class="table regcourse-table table-striped bg-white">
                 <thead><tr>
-                    <th>科目代號</th><th>科目名稱</th><th>授課教師</th><th>上課時間</th>
-                    <th>是否開放加簽</th><th>加簽確認方式</th><th>退選確認方式</th><th>先修科目</th><th>備註</th>
+                    <th class="text-nowrap">科目代號</th>
+                    <th>科目名稱</th>
+                    <th class="text-nowrap">授課教師</th>
+                    <th class="text-nowrap">上課時間</th>
+                    <th class="text-nowrap">開放加簽</th>
+                    <th class="text-nowrap">加簽確認</th>
+                    <th class="text-nowrap">退選確認</th>
+                    <th>先修科目</th>
+                    <th class="text-nowrap">備註</th>
+                    <th class="text-nowrap text-center">更多</th>
                 </tr></thead>
                 <tbody id="rows"></tbody>
             </table>
         </div>
     </div>
+
+    <!-- 「選課設定」Modal（比照 2026_12.16_v1.docx image2 / image3 / image4） -->
+    <div class="modal fade" id="courseSettingModal" tabindex="-1" aria-labelledby="courseSettingModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title fw-bold" id="courseSettingModalLabel">選課設定</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body" id="courseSettingModalBody"></div>
+                <div class="modal-footer justify-content-between">
+                    <span class="small text-muted" id="csModalCopyMsg"></span>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-primary" id="csModalCopyBtn">
+                            <i class="fa-regular fa-copy me-1"></i>複製科目代碼
+                        </button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">關閉</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <footer class="footer text-center text-small">
-        <div class="practice-bar mb-1">此為政大學生會製作的練習網站，畫面參照學校選課系統，資料皆為虛構，與正式選課無關。</div>
-        Copyright© 2025 National Chengchi University All Rights Reserved.
+        <div class="practice-bar mb-1">此為基於政大學生會專案改版之練習網站（封測參考版），資料皆為虛構，與正式選課無關。</div>
+        <div class="small text-muted">Copyright© 2025 National Chengchi University All Rights Reserved.</div>
     </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="../Scripts/data/courses.js"></script>
+    <script src="../Scripts/simulator-config.js"></script>
+    <script src="../Scripts/data/data.js"></script>
+    <script src="../Scripts/practice-ui.js"></script>
     <script>
-        var esc = function (s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-        function draw(q) {
-            var html = '';
-            Object.keys(COURSE_CATALOG).forEach(function (code) {
-                var c = COURSE_CATALOG[code];
-                if (q && code.indexOf(q) < 0 && c.name.indexOf(q) < 0 && c.teacher.indexOf(q) < 0) return;
-                var note = [c.ended ? '課程已結束' : '', c.canDrop ? '' : '不可退選'].filter(Boolean).join('、');
-                html += '<tr><td>' + code + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.teacher) + '</td><td>' + esc(c.time) +
-                    '</td><td>' + (c.openSign ? '是' : '否') + '</td><td>' + esc(c.addConfirm) + '</td><td>' + esc(c.dropConfirm) +
-                    '</td><td class="small">' + esc(c.prereq) + '</td><td>' + note + '</td></tr>';
+        var CFG = window.SIMULATOR_CONFIG || {};
+        var STORE_KEY = CFG.storageKey || 'nccu-adddrop-practice-v3';
+        var activeFilter = 'all';
+        var currentModalCode = '';
+        var settingModal = new bootstrap.Modal(document.getElementById('courseSettingModal'));
+
+        var esc = function (s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
             });
-            document.getElementById('rows').innerHTML = html || '<tr><td colspan="9" class="text-center">查無資料</td></tr>';
+        };
+        var isLimited = CFG.isLimitedCourse || function (code) { return code.startsWith('002') || code.startsWith('032002'); };
+
+        function getSelectedSet() {
+            try {
+                var saved = JSON.parse(localStorage.getItem(STORE_KEY));
+                var list = (saved && Array.isArray(saved.selected)) ? saved.selected : INITIAL_SELECTED;
+                return new Set(list.map(function (s) { return s.code; }));
+            } catch (e) {
+                return new Set(INITIAL_SELECTED.map(function (s) { return s.code; }));
+            }
         }
-        document.getElementById('q').addEventListener('input', function (e) { draw(e.target.value.trim()); });
-        draw('');
+
+        function matchFilter(code, c, filter, selectedSet) {
+            if (filter === 'openSign') return Boolean(c.openSign);
+            if (filter === 'closedSign') return !c.openSign;
+            if (filter === 'instantAdd') return c.addConfirm === '核定即加簽';
+            if (filter === 'studentAdd') return c.addConfirm !== '核定即加簽';
+            if (filter === 'instantDrop') return c.dropConfirm === '核定即退課';
+            if (filter === 'noDrop') return !c.canDrop;
+            if (filter === 'ended') return Boolean(c.ended);
+            if (filter === 'limited') return isLimited(code);
+            if (filter === 'selected') return selectedSet.has(code);
+            return true;
+        }
+
+        function draw() {
+            var q = document.getElementById('q').value.trim();
+            var selectedSet = getSelectedSet();
+            var allCodes = Object.keys(COURSE_CATALOG);
+            var matched = 0;
+            var html = '';
+
+            allCodes.forEach(function (code) {
+                var c = COURSE_CATALOG[code];
+                if (!matchFilter(code, c, activeFilter, selectedSet)) return;
+                if (q && code.indexOf(q) < 0 && c.name.indexOf(q) < 0 && c.teacher.indexOf(q) < 0) return;
+                matched++;
+                var badges = [];
+                if (selectedSet.has(code)) badges.push('<span class="badge bg-info text-dark">已選上</span>');
+                if (isLimited(code)) badges.push('<span class="badge bg-warning text-dark">限額</span>');
+                if (c.ended) badges.push('<span class="badge bg-secondary">已結束</span>');
+                if (!c.canDrop) badges.push('<span class="badge bg-danger">不可退選</span>');
+
+                html += '<tr>' +
+                    '<td class="text-nowrap">' +
+                        '<div>' + esc(code) + '</div>' +
+                        '<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small" data-copy-code="' + esc(code) + '"><i class="fa-regular fa-copy me-1"></i>複製</button>' +
+                    '</td>' +
+                    '<td>' + esc(c.name) + '</td>' +
+                    '<td class="text-nowrap">' + esc(c.teacher) + '</td>' +
+                    '<td class="text-nowrap">' + esc(c.time) + '</td>' +
+                    '<td class="text-center">' + (c.openSign ? '<span class="text-success fw-semibold">是</span>' : '<span class="text-danger fw-semibold">否</span>') + '</td>' +
+                    '<td class="text-nowrap">' + esc(c.addConfirm) + '</td>' +
+                    '<td class="text-nowrap">' + esc(c.dropConfirm) + '</td>' +
+                    '<td class="small">' + esc(c.prereq) + '</td>' +
+                    '<td>' + badges.join(' ') + '</td>' +
+                    '<td class="text-center text-nowrap">' +
+                        '<button type="button" class="qry-more-btn" title="檢視選課設定" aria-label="檢視選課設定" data-setting-code="' + esc(code) + '">⋯</button>' +
+                    '</td>' +
+                '</tr>';
+            });
+
+            document.getElementById('qryCount').textContent = '顯示 ' + matched + ' / ' + allCodes.length + ' 門';
+            document.getElementById('rows').innerHTML = html || '<tr><td colspan="10" class="text-center py-4">查無符合條件的科目</td></tr>';
+        }
+
+        function openSettingModal(code) {
+            var c = COURSE_CATALOG[code];
+            if (!c) return;
+            currentModalCode = code;
+            document.getElementById('csModalCopyMsg').textContent = '';
+            document.getElementById('courseSettingModalLabel').textContent = '選課設定 — ' + code + ' ' + c.name;
+
+            var limitedBox = isLimited(code)
+                ? '<div class="course-setting-limited-box">' +
+                    '<div>本課程受限場地或規定選課人數設有上限且不得超過(如大學英文一、二上限46人及體育上限60人)，若有餘額經老師同意加簽即選上，惟若同意當下選課人數已達上限，雖獲同意但仍無法選上，將進入遞補序，俟有缺額系統依遞補序順遞補；遞補順序依據核定時間依序排序；若有衝堂及學分問題等未排除無法排列遞補，俟排除後再進入遞補序，遞補序之順序才依排除時間依序排序)，請再次確認是否登記。</div>' +
+                    '<div class="mt-2 text-muted small">This course has a strict enrollment limit due to venue capacity or applicable regulations (for example, 46 students for Freshman English I and II, and 60 students for Physical Education courses). If space is available, you will be enrolled upon receiving the instructor&#39;s approval to add the course. However, if the enrollment limit has already been reached at the time of approval, you will not be enrolled immediately despite having received approval. Instead, you will be placed on the waitlist and enrolled automatically when a place becomes available. Waitlist priority is determined by the time of approval. If unresolved issues—such as a timetable conflict or credit-limit restriction—prevent you from being placed on the waitlist, you will be added to the waitlist only after those issues have been resolved. In such cases, your priority will be determined by the time the issues are resolved. Please confirm again whether you wish to register.</div>' +
+                  '</div>'
+                : '';
+
+            var openSignHtml = c.openSign
+                ? '是<br>Yes'
+                : '否，仍可登記，請洽開課單位<br>No. Registration is still allowed. Please contact the course offering department';
+
+            var canDropHtml = c.canDrop
+                ? '是<br>Yes'
+                : '否，仍可登記，請洽開課單位<br>No. Registration is still allowed. Please contact the course offering department';
+
+            var addConfirmHtml = c.addConfirm === '核定即加簽'
+                ? '核定即加簽，無須再確認<br>Approved and added immediately; no further confirmation is required'
+                : '學生確認<br>Student confirmation';
+
+            var dropConfirmHtml = c.dropConfirm === '核定即退課'
+                ? '核定即退課，無須再確認<br>Approved and dropped immediately; no further confirmation is required'
+                : '學生確認<br>Student confirmation';
+
+            var extraInfo = [];
+            if (c.ended) extraInfo.push('<span class="badge bg-secondary me-1">課程已結束（不可加簽登記）</span>');
+            if (c.prereq) extraInfo.push('<div class="small text-muted mt-1">先修科目：' + esc(c.prereq) + '</div>');
+
+            document.getElementById('courseSettingModalBody').innerHTML =
+                '<div class="small text-muted mb-2">授課教師：' + esc(c.teacher) + '　｜　上課時間：' + esc(c.time) + (c.limit ? '　｜　測試資料限制人數：' + esc(c.limit) : '') + '</div>' +
+                (extraInfo.length ? '<div class="mb-2">' + extraInfo.join('') + '</div>' : '') +
+                '<div class="fw-bold mb-2">□加簽暨退課選課設定 Course Add Authorization and Drop Settings：</div>' +
+                limitedBox +
+                '<table class="course-setting-table">' +
+                    '<tbody>' +
+                        '<tr><td class="cs-label">是否開放加簽<br><span class="fw-normal small">Manual Adding Allowed</span></td><td class="cs-val">' + openSignHtml + '</td></tr>' +
+                        '<tr><td class="cs-label">是否開放退課<br><span class="fw-normal small">Course Drop Available</span></td><td class="cs-val">' + canDropHtml + '</td></tr>' +
+                        '<tr><td class="cs-label">加簽確認<br><span class="fw-normal small">Add authorization confirmation</span></td><td class="cs-val">' + addConfirmHtml + '</td></tr>' +
+                        '<tr><td class="cs-label">退課確認<br><span class="fw-normal small">Course Drop confirmation</span></td><td class="cs-val">' + dropConfirmHtml + '</td></tr>' +
+                    '</tbody>' +
+                '</table>';
+
+            settingModal.show();
+        }
+
+        function copyText(text, onDone) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(onDone).catch(function () { fallbackCopy(text, onDone); });
+            } else {
+                fallbackCopy(text, onDone);
+            }
+        }
+        function fallbackCopy(text, onDone) {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            ta.remove();
+            if (onDone) onDone();
+        }
+
+        document.getElementById('q').addEventListener('input', draw);
+        document.getElementById('qryFilters').addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-filter]');
+            if (!btn) return;
+            activeFilter = btn.dataset.filter;
+            document.querySelectorAll('#qryFilters [data-filter]').forEach(function (b) {
+                var active = b === btn;
+                b.classList.toggle('btn-primary', active);
+                b.classList.toggle('btn-outline-secondary', !active);
+            });
+            draw();
+        });
+        document.getElementById('rows').addEventListener('click', function (e) {
+            var moreBtn = e.target.closest('[data-setting-code]');
+            if (moreBtn) {
+                openSettingModal(moreBtn.dataset.settingCode);
+                return;
+            }
+            var copyBtn = e.target.closest('[data-copy-code]');
+            if (copyBtn) {
+                var code = copyBtn.dataset.copyCode;
+                copyText(code, function () {
+                    var orig = copyBtn.innerHTML;
+                    copyBtn.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i>已複製';
+                    setTimeout(function () { copyBtn.innerHTML = orig; }, 1400);
+                });
+            }
+        });
+        document.getElementById('csModalCopyBtn').addEventListener('click', function () {
+            if (!currentModalCode) return;
+            copyText(currentModalCode, function () {
+                document.getElementById('csModalCopyMsg').textContent = '已複製科目代碼：' + currentModalCode;
+            });
+        });
+
+        window.addEventListener('storage', draw);
+        draw();
     </script>
 </body>
 </html>

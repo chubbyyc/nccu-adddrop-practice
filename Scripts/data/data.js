@@ -9,12 +9,13 @@ const PERIODS = [
 ];
 const DAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
-const CREDIT_MAX = 25;   // 本學期修習學分上限（練習用數字）
-const CREDIT_MIN = 12;   // 本學期修習學分下限
+const _simRules = (typeof window !== 'undefined' && window.SIMULATOR_CONFIG && window.SIMULATOR_CONFIG.rules) || {};
+const CREDIT_MAX = _simRules.creditMax ?? 25;   // 本學期修習學分上限（練習用數字）
+const CREDIT_MIN = _simRules.creditMin ?? 12;   // 本學期修習學分下限
 // 以下三個數字出自教務處〈學生端加退選、加簽暨退課操作說明〉2026.12.16 v1
-const CHANGE_LIMIT = 6;        // 確認階段加簽科目上限（學士班 6 門，含核定即加簽）
-const REGISTER_LIMIT = 10;     // 加簽登記合計上限
-const SAME_COURSE_LIMIT = 3;   // 相同名稱科目、體育必修（002）登記上限
+const CHANGE_LIMIT = _simRules.changeLimit ?? 6;        // 確認階段加簽科目上限（學士班 6 門，含核定即加簽）
+const REGISTER_LIMIT = _simRules.registerLimit ?? 10;     // 加簽登記合計上限
+const SAME_COURSE_LIMIT = _simRules.sameCourseLimit ?? 3;   // 相同名稱科目、體育必修（002）登記上限
 
 // 測試資料裡沒有學分數，沒寫到的一律當 3 學分。
 const CREDIT_OVERRIDE = { '206062001': 2, '206053001': 2, '206078001': 1 };
