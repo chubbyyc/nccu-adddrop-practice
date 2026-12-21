@@ -2,23 +2,36 @@
 // 頁面上的按鈕、檢查與訊息都是學校原本的程式（RegCourseMainScript.js 等，原封不動），
 // 它們原本會把資料送到學校伺服器；這個檔案攔下那些請求，改用存在瀏覽器裡的練習資料回應。
 // 所有資料只存在使用者自己的瀏覽器（localStorage），不會傳到任何地方。
+//
+// 規則、欄位、文字依據：
+//   [程式] 學校選課系統原始程式（2026/12/18 測試站）
+//   [說明] 教務處〈學生端_加退選_加簽暨退課操作說明〉2026.12.16 v1（含系統截圖）
+//   [推測] 兩者都沒有寫到，由練習網站自訂
 (function () {
-  const STORE_KEY = 'nccu-adddrop-practice-v2';
-  const STAGE = 'onlineadddropon'; // 線上加退選開放期間
+  const STORE_KEY = 'nccu-adddrop-practice-v3';
 
-  const ST = {
-    PENDING: '待授課教師審核',
-    NEED_CONFIRM: '需學生確認',
-    REJECTED: '授課教師不同意',
-    ADD_OK: '加簽成功',
-    ADD_FAIL: '加簽失敗',
+  // 三個階段 [說明]：登記（開學第4~7天）→ 教師／開課單位審核（第8~12天）→ 學生確認（第13~14天）
+  // 對應學校程式裡的選課階段代碼 [程式]
+  const STAGES = {
+    register: { code: 'onlineadddropon', label: '登記' },
+    review: { code: 'onlineadddropoff', label: '教師審核' },
+    confirm: { code: 'onlineadddropcfm', label: '學生確認' },
+  };
+
+  // 教師核定結果與確認欄位文字 [說明]
+  const T = {
+    AGREE: '同意。',
+    DISAGREE: '不同意。',
+    ADD_OK: '課程已成功加簽',
+    WAIT_CLASH: '核定同意，待完成加簽：衝堂。退課成功後將自動重試。',
+    WAIT_CREDIT: '核定同意，待完成加簽：超過學分上限。退課成功後將自動重試。',
+    ADD_OVER: '加簽失敗，異動科目超過上限。',
     DROP_OK: '退課成功',
   };
-  const DONE = [ST.ADD_OK, ST.DROP_OK];
 
   // ---------------- 資料 ----------------
   function fresh() {
-    return { selected: INITIAL_SELECTED.map(s => ({ ...s })), cal: [], cdl: [], log: [], changes: 0 };
+    return { stage: 'register', selected: INITIAL_SELECTED.map(s => ({ ...s })), cal: [], cdl: [], log: [], addDone: 0, dropDone: 0 };
   }
   let S;
   // 學生端與教師端可能同時開在不同分頁，每次動作前都重新讀一次最新資料
@@ -37,6 +50,7 @@
   };
   const isSelected = code => S.selected.some(s => s.code === code);
   const totalCredits = () => S.selected.reduce((n, s) => n + credit(s.code), 0);
+  const isLimited = code => code.startsWith('002') || code.startsWith('032002'); // 體育、大學英文 [說明]
 
   function slots(time) {
     const out = new Set(); let day = null;
@@ -46,20 +60,55 @@
     }
     return out;
   }
-  // 衝堂規則取自正式系統「遞補衝堂時優先保留本課程（說明）」：
-  // (1) 上課時間重複 (2) 科目代碼前六碼相同 (3) 體育必修（002）前三碼相同
-  function clashReason(a, b) {
+  // 衝堂：上課時間重疊、科目名稱相同（前六碼相同）、必修體育（002）[程式][說明]
+  // 回傳衝堂類型文字（取自「加簽衝堂科目檢視」與確認視窗截圖 [說明]），不衝堂回傳 null
+  function clash(a, b) {
     if (a === b) return null;
-    if (a.slice(0, 6) === b.slice(0, 6)) return '同一科目不同組衝堂';
-    if (a.slice(0, 3) === '002' && b.slice(0, 3) === '002') return '同一科目不同組衝堂';
+    const types = [];
     const sa = slots(C(a)?.time), sb = slots(C(b)?.time);
-    if ([...sa].some(x => sb.has(x))) return '時間衝堂';
-    return null;
+    if ([...sa].some(x => sb.has(x))) types.push('上課時間重疊');
+    if (a.slice(0, 6) === b.slice(0, 6) || C(a)?.name === C(b)?.name) types.push('科目衝堂');
+    else if (a.startsWith('002') && b.startsWith('002')) types.push('必修體育衝突');
+    return types.length ? types.join('；') : null;
   }
-  function addLog(kind, code, action, note) {
+  const clashWithSelected = code => S.selected.find(s => clash(code, s.code));
+
+  // 異動紀錄：記錄從加簽／退課清單移除的申請 [說明]
+  function addLog(kind, code, channel, how) {
     const c = C(code) || {};
-    S.log.push({ time: now(), kind, code, name: c.name, teacher: c.teacher, action, note: note || '' });
+    S.log.push({ time: now(), kind, code, name: c.name, channel, how });
   }
+
+  // ---------------- 備註欄文字 [說明] ----------------
+  function addNote(code) {
+    const c = C(code), red = [], lines = [];
+    if (c.addConfirm === '核定即加簽') red.push('核定同意後,課程直接加選,學生無須再確認');
+    if (c.prereq) lines.push('成功登記但先修資格不符');
+    if (c.addConfirm === '核定即加簽' && isLimited(code)) {
+      lines.push('本課程受限場地或規定選課人數設有上限且不得超過(如大學英文一、二上限46人及體育上限60人)，若有餘額經老師同意加簽即選上，惟若同意當下選課人數已達上限，雖獲同意但仍無法選上，將進入遞補序，俟有缺額系統依遞補序順遞補；遞補順序依據核定時間依序排序；若有衝堂及學分問題等未排除無法排列遞補，俟排除後再進入遞補序，遞補序之順序才依排除時間依序排序)，請再次確認是否登記。');
+    }
+    if (!c.openSign) {
+      lines.push(c.addConfirm === '核定即加簽'
+        ? '本科目系所另有規定不開放加簽，欲加簽請洽教師或系所，若獲同意即加簽，請再次確認是否登記。'
+        : '本科目系所另有規定不開放加簽，欲加簽請洽教師或系所(須學生確認科目)。');
+    }
+    if (clashWithSelected(code)) lines.push('您有衝堂科目，請於加簽暨退課確認時自行排除衝堂科目。');
+    if (!lines.length) lines.push('登記成功');
+    return { red, lines };
+  }
+  function dropNote(code) {
+    const c = C(code), red = [], lines = [];
+    if (c.dropConfirm === '核定即退課') red.push('核定同意後,課程直接退選,學生無須再確認');
+    if (!c.canDrop) {
+      lines.push(c.dropConfirm === '核定即退課'
+        ? '本科目系所另有規定不開放退課，欲退課請洽教師或系所，若獲同意即退課，請再次確認是否登記'
+        : '本科目系所另有規定不開放退課，欲退課請洽教師或系所(須學生確認科目)。'); // 後半句 [推測]
+    } else {
+      lines.push('登記成功');
+    }
+    return { red, lines };
+  }
+  const noteHtml = n => n.red.map(t => `<div class="text-danger">${esc(t)}</div>`).join('') + n.lines.map(t => `<div>${esc(t)}</div>`).join('');
 
   // ---------------- 部分畫面（Partial View） ----------------
   const emptyBox = text => `
@@ -122,46 +171,45 @@
     </div>`;
   }
 
-  function statusCell(r, kind) {
-    const color = r.status === ST.PENDING ? 'text-secondary'
-      : r.status === ST.NEED_CONFIRM ? 'text-primary'
-      : DONE.includes(r.status) ? 'text-success' : 'text-danger';
-    let html = `<span class="fw-bold ${color}">${esc(r.status)}</span>`;
-    if (r.note) html += `<div class="small text-muted">${esc(r.note)}</div>`;
-    if (r.status === ST.NEED_CONFIRM) {
-      const name = esc(C(r.code).name).replace(/'/g, '');
-      html += kind === 'cal'
-        ? `<div class="mt-1"><button type="button" class="btn btn-sm btn-outline-primary" onclick="confirmCourseAdd('${r.code}', '${name}')">確認加簽</button></div>`
-        : `<div class="mt-1"><button type="button" class="btn btn-sm btn-outline-danger" onclick="confirmCourseDelete('${r.code}', '${name}')">確認退課</button></div>`;
-    }
-    return html;
-  }
-
+  // 加簽清單／退課清單：欄位依操作說明截圖 [說明]
+  // 登記階段有「刪除」欄；確認階段改為「教師核定結果」與「加簽確認／退課確認」欄
   function listTable(kind) {
-    const list = S[kind];
-    const word = kind === 'cal' ? '加簽' : '退課';
-    const rows = list.map((r, i) => {
+    const isCal = kind === 'cal';
+    const confirmStage = S.stage === 'confirm';
+    const registerStage = S.stage === 'register';
+    const rows = S[kind].map((r, i) => {
       const c = C(r.code) || {};
+      let tail = '';
+      if (confirmStage) {
+        let action = r.confirm || '';
+        if (r.result === T.AGREE && r.confirm === 'pending') {
+          const name = esc(c.name).replace(/'/g, '');
+          action = `<a href="javascript:void(0)" onclick="${isCal ? 'confirmCourseAdd' : 'confirmCourseDelete'}('${r.code}', '${name}')">確認</a>`;
+        } else action = esc(action);
+        tail = `<td class="text-nowrap">${esc(r.result || '')}</td><td style="min-width: 140px;">${action}</td>`;
+      } else if (registerStage) {
+        tail = `<td class="text-center"><input class="form-check-input" type="checkbox" name="${kind}DelCB" value="${r.code}"></td>`;
+      }
       return `<tr>
-        <td class="text-center"><input class="form-check-input" type="checkbox" name="${kind}DelCB" value="${r.code}" ${DONE.includes(r.status) ? 'disabled' : ''}></td>
-        <td class="text-center">${i + 1}</td>
+        <td>${i + 1}</td>
         <td class="text-nowrap">${r.code}</td>
-        <td>${esc(c.name)}</td>
-        <td class="text-nowrap">${credit(r.code).toFixed(1)}</td>
-        <td class="text-nowrap">${esc(c.teacher)}</td>
-        <td class="text-nowrap">${esc(c.time)}</td>
-        <td style="min-width: 160px;">${esc(r.reason)}</td>
-        <td class="text-nowrap">${esc(r.time).replace(' ', '<br>')}</td>
-        <td class="last-col-wide">${statusCell(r, kind)}</td>
+        <td>${esc(c.name)}${isCal ? `<br>${esc(c.time)}` : ''}</td>
+        <td style="min-width: 110px;">${esc(r.reason)}</td>
+        <td class="text-nowrap">${esc(r.time)}<br>${esc(r.channel)}</td>
+        <td style="min-width: 260px;">${noteHtml(r.note)}</td>
+        <td></td>
+        ${tail}
       </tr>`;
     }).join('');
+    const head = confirmStage
+      ? `<th class="text-nowrap">教師核定結果</th><th class="text-nowrap">${isCal ? '加簽確認' : '退課確認'}</th>`
+      : registerStage ? '<th>刪除</th>' : '';
     return `
     <div class="table-responsive my-3">
       <table class="table regcourse-table table-striped">
         <thead><tr>
-          <th class="text-nowrap">刪除</th><th class="text-nowrap">序號</th><th class="text-nowrap">科目代號</th><th>科目名稱</th>
-          <th class="text-nowrap">學分</th><th class="text-nowrap">授課教師</th><th class="text-nowrap">上課時間</th><th>${word}理由</th>
-          <th>申請時間</th><th class="last-col-wide">審核狀態</th>
+          <th class="text-nowrap">序號</th><th class="text-nowrap">科目代號</th><th>${isCal ? '科目名稱<br>上課時間' : '科目名稱'}</th><th>${isCal ? '加簽理由' : '退課理由'}</th>
+          <th class="text-nowrap">登記時間<br>登記管道</th><th>備註</th><th class="text-nowrap">加退選異動</th>${head}
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
@@ -170,10 +218,10 @@
 
   function calView() {
     return `
-    <div class="text-center fw-bold my-3">
+    <div class="text-center my-3">
       <span class="text-primary mx-2">已登記 ${S.cal.length} 門課程</span>
       <span class="text-danger mx-2">異動額度上限 ${CHANGE_LIMIT}</span>
-      <span class="text-primary mx-2">已異動科目數 ${S.changes}</span>
+      <span class="text-primary mx-2">已異動科目數 ${S.addDone + S.dropDone}</span>
     </div>
     <div class="text-end mx-lg-1 px-4">
       <button type="button" class="btn btn-outline-primary btn-sm" onclick="practiceDownloadConflicts()">衝堂科目檢視下載</button>
@@ -182,10 +230,12 @@
   }
 
   function cdlView() {
+    const extra = S.stage === 'register' ? '' :
+      `<span class="text-primary mx-2">已異動科目數 ${S.addDone + S.dropDone}</span>` +
+      (totalCredits() < CREDIT_MIN ? '<span class="text-danger mx-2">目前學分總數已低於學分下限！</span>' : '');
     return `
-    <div class="text-center fw-bold my-3">
-      <span class="text-primary mx-2">已登記${S.cdl.length}門課程</span>
-      <span class="text-primary mx-2">已異動科目數 ${S.changes}</span>
+    <div class="text-center my-3">
+      <span class="text-primary mx-2">已登記${S.cdl.length}門課程</span>${extra}
     </div>
     ${S.cdl.length ? listTable('cdl') : emptyBox('目前尚未有任何資料。')}`;
   }
@@ -193,13 +243,13 @@
   function calcView() {
     if (!S.log.length) return '<p>查無資料</p>';
     const rows = S.log.slice().reverse().map((l, i) => `<tr>
-      <td class="text-center">${i + 1}</td><td class="text-nowrap">${l.time}</td><td class="text-nowrap">${l.kind}</td><td class="text-nowrap">${l.code}</td>
-      <td>${esc(l.name)}</td><td>${esc(l.teacher)}</td><td>${esc(l.action)}</td><td>${esc(l.note)}</td></tr>`).join('');
+      <td>${i + 1}</td><td class="text-nowrap">${l.time}</td><td>${l.kind}</td><td>${l.code}</td>
+      <td>${esc(l.name)}</td><td>${esc(l.channel)}</td><td>${esc(l.how)}</td></tr>`).join('');
     return `
     <div class="table-responsive my-3">
       <table class="table regcourse-table table-striped">
-        <thead><tr><th class="cell-xs">序號</th><th>異動時間</th><th>類別</th><th class="cell-s">科目代號</th>
-          <th>科目名稱</th><th class="cell-s">授課教師</th><th>處理結果</th><th>說明</th></tr></thead>
+        <thead><tr><th>序號</th><th>異動時間</th><th>加簽 / 退課</th><th>科目代號</th>
+          <th>科目名稱</th><th>原申請管道</th><th>處理方式</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`;
@@ -207,95 +257,121 @@
 
   // ---------------- 各項操作 ----------------
   const ok = msg => (msg ? { success: true, alertTag: '1', alertMessage: msg } : { success: true, alertTag: '0' });
+  const label = code => `${code} ${C(code).name}`;
 
   function addToList(kind, fd) {
+    if (S.stage !== 'register') return ok('目前非加簽暨退課登記期間。'); // [推測]
     const code = String(fd.get(kind + 'AddTB') || '').trim();
     const reason = String(fd.get(kind + 'AddReasonTB') || '');
     const c = C(code);
-    const active = S[kind].some(r => r.code === code && (r.status === ST.PENDING || r.status === ST.NEED_CONFIRM));
+    const inList = S[kind].some(r => r.code === code);
+    // 以下各錯誤訊息的文字為 [推測]；擋下的條件依 [說明]
     if (kind === 'cal') {
-      if (!c) return ok('查無此科目代碼，請重新確認。');
-      if (isSelected(code)) return ok('此科目已在您的選課清單中。');
-      if (active) return ok('此科目已在您的加簽清單中。');
-      if (c.ended) return ok('此科目課程已結束，無法加簽。');
-      if (!c.openSign) return ok('此科目未開放加簽。');
+      if (!c) return ok(`${code} --> 查無此科目代碼。`);
+      if (isSelected(code)) return ok(`${label(code)} --> 此科目已在您的選課清單中。`);
+      if (inList) return ok(`${label(code)} --> 此科目已在您的加簽清單中。`);
+      if (c.ended) return ok(`${label(code)} --> 課程已結束，無法登記加簽。`);
+      if (S.cal.length >= REGISTER_LIMIT) return ok(`${label(code)} --> 加簽登記已達 ${REGISTER_LIMIT} 門上限。`);
+      const same = S.cal.filter(r => r.code.slice(0, 6) === code.slice(0, 6) || C(r.code).name === c.name || (code.startsWith('002') && r.code.startsWith('002'))).length;
+      if (same >= SAME_COURSE_LIMIT) return ok(`${label(code)} --> 相同名稱科目（含體育必修）登記已達 ${SAME_COURSE_LIMIT} 門上限。`);
     } else {
-      if (!c || !isSelected(code)) return ok('此科目不在您的選課清單中。');
-      if (active) return ok('此科目已在您的退課清單中。');
-      if (c.ended) return ok('此科目課程已結束，無法退課。');
-      if (!c.canDrop) return ok('此科目不可退選。');
+      if (!c || !isSelected(code)) return ok(`${code} --> 此科目不在您的選課清單中，無法登記退課。`);
+      if (inList) return ok(`${label(code)} --> 此科目已在您的退課清單中。`);
     }
-    if (S.changes >= CHANGE_LIMIT) return ok('已達異動額度上限，無法再申請。');
-    S[kind] = S[kind].filter(r => r.code !== code);
-    S[kind].push({ code, reason, time: now(), status: ST.PENDING, note: '' });
-    addLog(kind === 'cal' ? '加簽' : '退課', code, kind === 'cal' ? '申請加簽' : '申請退課', '');
+    S[kind].push({
+      code, reason, time: now(),
+      channel: kind === 'cal' ? '網頁登記加簽' : '網頁登記退課',
+      note: kind === 'cal' ? addNote(code) : dropNote(code),
+      result: '', confirm: '',
+    });
     save();
-    return ok(kind === 'cal' ? '已加入加簽清單，請待授課教師審核。' : '已加入退課清單，請待授課教師審核。');
+    return ok(); // 登記成功時只更新清單，請同學看備註欄 [說明]
   }
 
   function saveList(kind, fd) {
     const del = fd.getAll(kind + 'DelCB').map(String);
     if (del.length) {
+      S[kind].filter(r => del.includes(r.code)).forEach(r => addLog(kind === 'cal' ? '加簽' : '退課', r.code, r.channel, '學生端刪除申請'));
       S[kind] = S[kind].filter(r => !del.includes(r.code));
-      del.forEach(code => addLog(kind === 'cal' ? '加簽' : '退課', code, '刪除申請', ''));
       save();
     }
-    return ok('儲存成功。');
+    return ok();
   }
 
+  // 「確認」前的衝堂預查，學校程式會把結果組成確認視窗 [程式]；欄位文字依截圖 [說明]
   function pendingConflicts(body) {
     const code = body.colSub;
     const conflicts = S.cal
-      .filter(r => r.code !== code && r.status === ST.NEED_CONFIRM && clashReason(code, r.code))
-      .map(r => ({ courseKey: r.code, courseName: C(r.code).name, courseTime: C(r.code).time, status: r.status, reason: clashReason(code, r.code) }));
+      .filter(r => r.code !== code && r.result === T.AGREE && r.confirm === 'pending' && clash(code, r.code))
+      .map(r => {
+        const types = clash(code, r.code).replace('科目衝堂', '科目衝堂（依科目名稱、必選修、學分數特殊課程規則）');
+        return { courseKey: r.code, courseName: C(r.code).name, courseTime: C(r.code).time, status: '已核定，待學生確認', reason: types };
+      });
     return { success: true, hasConflict: conflicts.length > 0, conflicts };
   }
 
-  function enroll(code) {
-    const clash = S.selected.find(s => clashReason(code, s.code));
-    if (clash) return `與選課清單中的「${C(clash.code).name}」${clashReason(code, clash.code)}`;
-    if (totalCredits() + credit(code) > CREDIT_MAX) return `超過本學期修習學分上限 ${CREDIT_MAX} 學分`;
-    if (S.changes >= CHANGE_LIMIT) return '已達異動額度上限';
-    S.selected.push({ code, channel: '線上加簽', room: '' });
-    S.changes++;
+  // 加入選課清單前的檢核：衝堂、學分上限、加簽科目數上限 [說明]
+  function enrollCheck(code) {
+    if (S.addDone >= CHANGE_LIMIT) return 'over';
+    if (clashWithSelected(code)) return 'clash';
+    if (totalCredits() + credit(code) > CREDIT_MAX) return 'credit';
     return null;
+  }
+  function enroll(code) {
+    S.selected.push({ code, channel: '線上加簽', room: '' });
+    S.addDone++;
   }
 
   function confirmAdd(body) {
-    const row = S.cal.find(r => r.code === body.colSub && r.status === ST.NEED_CONFIRM);
-    if (!row) return ok('此科目目前無法確認加簽。');
-    const err = enroll(row.code);
-    if (err) {
-      row.status = ST.ADD_FAIL; row.note = err;
-      addLog('加簽', row.code, '加簽失敗', err); save();
-      return ok('加簽失敗：' + err + '。');
-    }
-    row.status = ST.ADD_OK; row.note = '';
-    addLog('加簽', row.code, '加簽成功', '學生確認加簽'); save();
-    return ok('加簽成功。');
+    const r = S.cal.find(x => x.code === body.colSub && x.result === T.AGREE && x.confirm === 'pending');
+    if (!r) return ok();
+    const err = enrollCheck(r.code);
+    // 確認失敗時狀態不變，仍可再按「確認」[說明]；衝堂訊息原文取自截圖，其餘兩則 [推測]
+    if (err === 'clash') return ok(`${label(r.code)} --> 您有衝堂科目，請先將您的衝堂科目退選再重新按下確認`);
+    if (err === 'credit') return ok(`${label(r.code)} --> 加簽後將超過學分上限，請先退選其他科目再重新按下確認`);
+    if (err === 'over') return ok(`${label(r.code)} --> 加簽科目數已達上限。`);
+    enroll(r.code);
+    r.confirm = T.ADD_OK;
+    save();
+    return ok(`${label(r.code)} --> ${T.ADD_OK}。`);
   }
 
   function drop(code) {
     S.selected = S.selected.filter(s => s.code !== code);
-    S.changes++;
+    S.dropDone++;
+    retryAutoAdds();
   }
+  // 核定即加簽、但因衝堂或學分上限暫時無法加上的科目，退課成功後自動重試 [說明]
+  function retryAutoAdds() {
+    S.cal.filter(r => r.confirm === T.WAIT_CLASH || r.confirm === T.WAIT_CREDIT).forEach(r => {
+      const err = enrollCheck(r.code);
+      if (!err) { enroll(r.code); r.confirm = T.ADD_OK; }
+      else if (err === 'over') r.confirm = T.ADD_OVER;
+      else r.confirm = err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
+    });
+  }
+
   function confirmDelete(body) {
-    const row = S.cdl.find(r => r.code === body.colSub && r.status === ST.NEED_CONFIRM);
-    if (!row) return ok('此科目目前無法確認退課。');
-    drop(row.code);
-    row.status = ST.DROP_OK; row.note = '';
-    addLog('退課', row.code, '退課成功', '學生確認退課'); save();
-    return ok('退課成功。');
+    const r = S.cdl.find(x => x.code === body.colSub && x.result === T.AGREE && x.confirm === 'pending');
+    if (!r) return ok();
+    drop(r.code);
+    r.confirm = T.DROP_OK;
+    save();
+    // 學校程式確認退課後只重新載入退課清單、選課清單、課表；
+    // 練習版讓加簽清單下次點開時也重新載入，才看得到「自動重試」的結果
+    if (typeof loadedViews !== 'undefined') loadedViews.cal = false;
+    // 不論是否低於學分下限都會退課成功，並提醒 [說明]
+    return ok(`${label(r.code)} --> ${T.DROP_OK}。\n${totalCredits() < CREDIT_MIN ? '低於學分下限。' : '未低於學分下限。'}`);
   }
 
   // ---------------- 請求對應表 ----------------
   const ROUTES = {
-    getCourseRole: () => ({ success: true, courseSelect: STAGE, role: 'Student' }),
+    getCourseRole: () => ({ success: true, courseSelect: STAGES[S.stage].code, role: 'Student' }),
     getStuNum: () => ({ success: true, stuNum: STUDENT.id }),
     getWaitingListCount: () => ({ success: true, total: 0 }),
     getRegisterListCount: () => ({ success: true, total: 0 }),
     LogoutOldUser: () => ({ success: true }),
-    checkCoursesSelected: () => ok('檢核完成，目前選課清單無異常。'),
+    checkCoursesSelected: () => ok('檢核完成。'), // [推測]
     _CoursesSelected: csView,
     _WaitingList: () => emptyBox('目前尚未有任何資料。'),
     _FailingDroppingList: () => emptyBox('目前尚未有任何資料。'),
@@ -317,7 +393,7 @@
     const name = String(url).split('?')[0].split('/').pop();
     const handler = ROUTES[name];
     if (!handler) {
-      // 練習版沒有的功能（登記清單、追蹤清單等加退選期間不開放的功能）一律回「成功、無訊息」
+      // 練習版沒有的功能（登記清單、追蹤清單等）一律回「成功、無訊息」
       if (/\/Main\/|^[A-Za-z_]+$/.test(String(url))) return Promise.resolve(new Response(JSON.stringify(ok()), { headers: { 'Content-Type': 'application/json' } }));
       return realFetch(url, opts);
     }
@@ -337,56 +413,69 @@
   XMLHttpRequest.prototype.open = function (m, u) { this._practiceSkip = /Heartbeat/.test(u); return realOpen.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function () { if (!this._practiceSkip) return realSend.apply(this, arguments); };
 
-  // ---------------- 練習版專用：模擬授課教師審核、重設、衝堂下載 ----------------
-  // 授課教師審核一筆申請（教師端示意頁使用）。approve = true 同意 / false 不同意。
-  function review(kind, code, approve, note) {
+  // ---------------- 教師端（示意頁）使用 ----------------
+  // 教師核定：同意後依科目設定處理 [說明]
+  //   核定即加簽：檢核學分、衝堂、加簽門數，無誤直接加入選課清單，否則顯示待完成或失敗
+  //   核定即退課：立即退課
+  //   學生確認：等學生在確認階段按「確認」
+  function review(kind, code, approve) {
     load();
-    const r = S[kind].find(x => x.code === code && x.status === ST.PENDING);
+    const r = S[kind].find(x => x.code === code && !x.result);
     if (!r) return;
-    const c = C(code), word = kind === 'cal' ? '加簽' : '退課';
-    if (!approve) {
-      r.status = ST.REJECTED; r.note = note || '';
-      addLog(word, code, '授課教師不同意', r.note);
-    } else if (kind === 'cal' && c.addConfirm === '核定即加簽') {
-      const err = enroll(code);
-      if (err) { r.status = ST.ADD_FAIL; r.note = err; addLog('加簽', code, '加簽失敗', err); }
-      else { r.status = ST.ADD_OK; r.note = '核定即加簽'; addLog('加簽', code, '加簽成功', '核定即加簽'); }
+    const c = C(code);
+    if (!approve) { r.result = T.DISAGREE; r.confirm = ''; save(); return; }
+    r.result = T.AGREE;
+    if (kind === 'cal' && c.addConfirm === '核定即加簽') {
+      const err = enrollCheck(code);
+      if (!err) { enroll(code); r.confirm = T.ADD_OK; }
+      else r.confirm = err === 'over' ? T.ADD_OVER : err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
     } else if (kind === 'cdl' && c.dropConfirm === '核定即退課') {
-      drop(code); r.status = ST.DROP_OK; r.note = '核定即退課';
-      addLog('退課', code, '退課成功', '核定即退課');
+      drop(code); r.confirm = T.DROP_OK;
     } else {
-      r.status = ST.NEED_CONFIRM;
-      addLog(word, code, '授課教師同意', '需學生確認');
+      r.confirm = 'pending';
     }
     save();
   }
-  window.PracticeStore = { get: () => { load(); return S; }, review, course: C, credit, ST };
+  window.PracticeStore = { get: () => { load(); return S; }, review, course: C, credit, STAGES };
 
+  // ---------------- 練習版專用：切換階段、重設 ----------------
+  window.practiceSetStage = function (stage) {
+    load(); S.stage = stage; save(); location.reload();
+  };
   window.practiceReset = function () {
     if (!confirm('要清除所有練習紀錄，從頭開始嗎？')) return;
     localStorage.removeItem(STORE_KEY);
     location.reload();
   };
 
+  // 「衝堂科目檢視下載」：格式依截圖 [說明]
   window.practiceDownloadConflicts = function () {
-    const rows = [['加簽科目代號', '加簽科目名稱', '上課時間', '衝堂科目代號', '衝堂科目名稱', '上課時間', '衝堂原因']];
-    S.cal.filter(r => !DONE.includes(r.status)).forEach(r => {
-      S.selected.forEach(s => {
-        const why = clashReason(r.code, s.code);
-        if (why) rows.push([r.code, C(r.code).name, C(r.code).time, s.code, C(s.code).name, C(s.code).time, why]);
+    load();
+    const bar = '='.repeat(60);
+    const lines = ['加簽衝堂科目檢視', '學年學期：115 學年第 1 學期', '學號：' + STUDENT.id, '產生時間：' + now(), ''];
+    let n = 0;
+    S.cal.forEach(r => {
+      const hits = S.selected.filter(s => clash(r.code, s.code));
+      if (!hits.length) return;
+      n++;
+      lines.push(bar, `[${n}] 待加簽科目：${r.code} ${C(r.code).name}`, `    上課時間：${C(r.code).time}`, `    衝堂已選科目：${hits.length} 門`, '');
+      hits.forEach((s, i) => {
+        lines.push(`    (${i + 1}) ${s.code} ${C(s.code).name}`, `        上課時間：${C(s.code).time}`, `        衝堂類型：${clash(r.code, s.code)}`, '');
       });
     });
-    const csv = '﻿' + rows.map(r => r.join(',')).join('\r\n');
+    if (!n) lines.push(bar, '加簽清單中沒有與選課清單衝堂的科目。');
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = '衝堂科目檢視.csv';
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/plain' }));
+    a.download = '加簽衝堂科目檢視.txt';
     a.click();
   };
 
-  // 頁面一開始的選課清單，正式系統是伺服器直接畫好的
   document.addEventListener('DOMContentLoaded', () => {
     load();
     const div = document.getElementById('csDiv');
     if (div) div.innerHTML = csView();
+    document.querySelectorAll('[data-practice-stage]').forEach(b => {
+      b.classList.toggle('active', b.dataset.practiceStage === S.stage);
+    });
   });
 })();
