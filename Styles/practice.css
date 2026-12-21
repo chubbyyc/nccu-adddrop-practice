@@ -12,6 +12,11 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
+/* 讓官方 sticky-top 導覽列貼齊頂部聲明橫幅下方，避免捲動時被橫幅蓋住 */
+#mainNav.sticky-top {
+  top: var(--practice-banner-h, 0px);
+}
+
 #practiceVersionBanner .practice-banner-inner {
   display: flex;
   align-items: center;

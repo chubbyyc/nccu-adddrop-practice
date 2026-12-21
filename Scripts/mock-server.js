@@ -8,7 +8,8 @@
 //   [說明] 教務處〈學生端_加退選_加簽暨退課操作說明〉2026.12.16 v1（含系統截圖）
 //   [推測] 兩者都沒有寫到，由練習網站自訂
 (function () {
-  const STORE_KEY = 'nccu-adddrop-practice-v3';
+  const CFG = (typeof window !== 'undefined' && window.SIMULATOR_CONFIG) || {};
+  const STORE_KEY = CFG.storageKey || 'nccu-adddrop-practice-v3';
 
   // 三個階段 [說明]：登記（開學第4~7天）→ 教師／開課單位審核（第8~12天）→ 學生確認（第13~14天）
   // 對應學校程式裡的選課階段代碼 [程式]
@@ -18,7 +19,6 @@
     confirm: { code: 'onlineadddropcfm', label: '學生確認' },
   };
 
-  const CFG = (typeof window !== 'undefined' && window.SIMULATOR_CONFIG) || {};
   const msg = (key, fallback) => (CFG.messages && CFG.messages[key] && CFG.messages[key].text) || fallback;
   const SEMESTER = (CFG.meta && CFG.meta.semester) || '115 學年第 2 學期';
 
@@ -42,7 +42,16 @@
 
   // ---------------- 資料 ----------------
   function fresh() {
-    return { stage: 'register', selected: INITIAL_SELECTED.map(s => ({ ...s })), cal: [], cdl: [], log: [], addDone: 0, dropDone: 0 };
+    return {
+      stage: 'register',
+      selected: INITIAL_SELECTED.map(s => ({ ...s })),
+      cal: [],
+      cdl: [],
+      log: [],
+      addDone: 0,
+      dropDone: 0,
+      downloadedConflicts: false,
+    };
   }
   let S;
   // 學生端與教師端可能同時開在不同分頁，每次動作前都重新讀一次最新資料
@@ -66,7 +75,8 @@
   };
   const isSelected = code => S.selected.some(s => s.code === code);
   const totalCredits = () => S.selected.reduce((n, s) => n + credit(s.code), 0);
-  const isLimited = code => code.startsWith('002') || code.startsWith('032002'); // 體育、大學英文 [說明]
+  const isLimited = CFG.isLimitedCourse || (code => code.startsWith('002') || code.startsWith('032002')); // 體育、大學英文 [說明]
+  const isDefense = code => (CFG.isDefenseCourse ? CFG.isDefenseCourse(C(code)) : Boolean(C(code)?.name?.includes('全民國防')));
 
   function slots(time) {
     const out = new Set(); let day = null;
@@ -298,8 +308,8 @@
       if (inList) return ok(`${label(code)} --> ${msg('ALREADY_IN_CAL', '此科目已在您的加簽清單中。')}`);
       if (c.ended) return ok(`${label(code)} --> ${msg('COURSE_ENDED', '課程已結束，無法登記加簽。')}`);
       if (S.cal.length >= REGISTER_LIMIT) return ok(`${label(code)} --> 加簽登記已達 ${REGISTER_LIMIT} 門上限。`);
-      const same = S.cal.filter(r => r.code.slice(0, 6) === code.slice(0, 6) || C(r.code).name === c.name || (code.startsWith('002') && r.code.startsWith('002'))).length;
-      if (same >= SAME_COURSE_LIMIT) return ok(`${label(code)} --> 相同名稱科目（含體育必修）登記已達 ${SAME_COURSE_LIMIT} 門上限。`);
+      const same = S.cal.filter(r => r.code.slice(0, 6) === code.slice(0, 6) || C(r.code).name === c.name || (code.startsWith('002') && r.code.startsWith('002')) || (isDefense(code) && isDefense(r.code))).length;
+      if (same >= SAME_COURSE_LIMIT) return ok(`${label(code)} --> 相同名稱科目（含體育必修、全民國防）登記已達 ${SAME_COURSE_LIMIT} 門上限。`);
     } else {
       if (completedInStage(code)) return ok(`${c ? label(code) : code} --> ${msg('COMPLETED_NO_REAPPLY_DROP', '本階段已完成加簽或退課異動之科目，無法再次申請退課。')}`);
       if (!c || !isSelected(code)) return ok(`${code} --> ${msg('NOT_IN_SELECTED', '此科目不在您的選課清單中，無法登記退課。')}`);
@@ -363,10 +373,15 @@
     return ok(`${label(r.code)} --> ${T.ADD_OK}。`);
   }
 
+  function emitAutoRetried(codes) {
+    if (codes && codes.length && typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('practice:autoretried', { detail: { codes } }));
+    }
+  }
   function drop(code) {
     S.selected = S.selected.filter(s => s.code !== code);
     S.dropDone++;
-    retryAutoAdds();
+    return retryAutoAdds();
   }
   // 核定即加簽、但因衝堂或學分上限暫時無法加上的科目，退課成功後自動重試 [說明]
   function retryAutoAdds() {
@@ -377,17 +392,16 @@
       else if (err === 'over') r.confirm = T.ADD_OVER;
       else r.confirm = err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
     });
-    if (succeeded.length && typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('practice:autoretried', { detail: { codes: succeeded } }));
-    }
+    return succeeded;
   }
 
   function confirmDelete(body) {
     const r = S.cdl.find(x => x.code === body.colSub && x.result === T.AGREE && x.confirm === 'pending');
     if (!r) return ok();
-    drop(r.code);
+    const retried = drop(r.code);
     r.confirm = T.DROP_OK;
     save();
+    emitAutoRetried(retried);
     // 學校程式確認退課後只重新載入退課清單、選課清單、課表；
     // 練習版讓加簽清單下次點開時也重新載入，才看得到「自動重試」的結果
     if (typeof loadedViews !== 'undefined') loadedViews.cal = false;
@@ -451,32 +465,45 @@
   //   學生確認：等學生在確認階段按「確認」
   function applyReview(kind, code, approve) {
     const r = S[kind].find(x => x.code === code && !x.result);
-    if (!r) return false;
+    if (!r) return { changed: false, retried: [] };
     const c = C(code);
-    if (!approve) { r.result = T.DISAGREE; r.confirm = ''; return true; }
+    let retried = [];
+    if (!approve) { r.result = T.DISAGREE; r.confirm = ''; return { changed: true, retried }; }
     r.result = T.AGREE;
     if (kind === 'cal' && c.addConfirm === '核定即加簽') {
       const err = enrollCheck(code);
       if (!err) { enroll(code); r.confirm = T.ADD_OK; }
       else r.confirm = err === 'over' ? T.ADD_OVER : err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
     } else if (kind === 'cdl' && c.dropConfirm === '核定即退課') {
-      drop(code); r.confirm = T.DROP_OK;
+      retried = drop(code); r.confirm = T.DROP_OK;
     } else {
       r.confirm = 'pending';
     }
-    return true;
+    return { changed: true, retried };
   }
   function review(kind, code, approve) {
     load();
-    if (applyReview(kind, code, approve)) save();
+    const res = applyReview(kind, code, approve);
+    if (res.changed) {
+      save();
+      emitAutoRetried(res.retried);
+    }
   }
   function reviewAll(kind, approve) {
     load();
     let changed = false;
+    const retried = [];
     S[kind].filter(x => !x.result).forEach(x => {
-      if (applyReview(kind, x.code, approve)) changed = true;
+      const res = applyReview(kind, x.code, approve);
+      if (res.changed) {
+        changed = true;
+        retried.push(...res.retried);
+      }
     });
-    if (changed) save();
+    if (changed) {
+      save();
+      emitAutoRetried(retried);
+    }
   }
   function setStage(stage) {
     if (!STAGES[stage]) return;
@@ -539,6 +566,8 @@
       });
     });
     if (!n) lines.push(bar, '加簽清單中沒有與選課清單衝堂的科目。');
+    S.downloadedConflicts = true;
+    save();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/plain' }));
     a.download = '加簽衝堂科目檢視.txt';

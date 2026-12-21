@@ -2,6 +2,15 @@
 // 日後電算中心更新正式版畫面、文字或規則上限時，優先修改此檔案即可同步全站。
 (function () {
   window.SIMULATOR_CONFIG = {
+    storageKey: 'nccu-adddrop-practice-v3',
+    isLimitedCourse: function (code) {
+      const s = String(code || '');
+      return s.startsWith('002') || s.startsWith('032002');
+    },
+    isDefenseCourse: function (course) {
+      return Boolean(course && course.name && course.name.indexOf('全民國防') >= 0);
+    },
+
     meta: {
       version: 'v1.1（封測參考版）',
       betaDate: '2026/12/18',

@@ -1,7 +1,10 @@
 // 共用練習輔助介面：頂部封測聲明橫幅、版本差異說明彈窗、即時狀態列、
 // 互動練習任務引導（6 大情境＋一鍵填入表單）、衝堂 4×3 交叉對照表、三階段時程速查、自動重試提示 Toast。
 (function () {
-  const CFG = window.SIMULATOR_CONFIG || { meta: {}, rules: {}, specStatus: { confirmed: [], inferred: [], notSimulated: [] } };
+  const CFG = window.SIMULATOR_CONFIG || { meta: {}, rules: {}, messages: {}, specStatus: { confirmed: [], inferred: [], notSimulated: [] } };
+  const msgText = (key, fallback) => (CFG.messages && CFG.messages[key] && CFG.messages[key].text) || fallback;
+  const ADD_OK_TEXT = msgText('ADD_OK', '課程已成功加簽');
+  const DROP_OK_TEXT = msgText('DROP_OK', '退課成功');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const BANNER_KEY = 'nccu-practice-banner-collapsed';
 
@@ -18,12 +21,12 @@
       steps: [
         '在「1 登記」階段，填入 206057001 科技與政府（三D56，開放加簽、學生確認）並送出。',
         '前往「切換為授課教師」按「同意」，再切到「3 學生確認」階段。',
-        '在「加簽清單」按「確認」並確定，觀察狀態變為「課程已成功加簽」。',
+        '在「加簽清單」按「確認」並確定，觀察狀態變為「' + ADD_OK_TEXT + '」。',
       ],
       status(S) {
         const r = S.cal.find(x => x.code === '206057001');
         if (!r) return 'todo';
-        return r.confirm === '課程已成功加簽' ? 'done' : 'progress';
+        return r.confirm === ADD_OK_TEXT ? 'done' : 'progress';
       },
     },
     {
@@ -43,7 +46,7 @@
         const a = S.cal.find(x => x.code === '206057001');
         const b = S.cal.find(x => x.code === '305009011');
         if (!a && !b) return 'todo';
-        if (a && b && (a.confirm === '課程已成功加簽' || b.confirm === '課程已成功加簽')) return 'done';
+        if (a && b && (a.confirm === ADD_OK_TEXT || b.confirm === ADD_OK_TEXT)) return 'done';
         return 'progress';
       },
     },
@@ -60,7 +63,7 @@
       status(S) {
         const r = S.cal.find(x => x.code === '000604031');
         if (!r) return 'todo';
-        return r.confirm === '課程已成功加簽' ? 'done' : 'progress';
+        return r.confirm === ADD_OK_TEXT ? 'done' : 'progress';
       },
     },
     {
@@ -75,13 +78,13 @@
         '在「1 登記」階段，加簽新班 101067011 詞選（核定即加簽，三234）並退課已選舊班 101067021 詞選（學生確認退課，三234）。',
         '在教師端將兩筆都按「同意」，前往「3 學生確認」。',
         '先看加簽清單顯示「核定同意，待完成加簽：衝堂。退課成功後將自動重試。」；再至退課清單確認退掉 101067021（彈窗顯示「退選成功。」）。',
-        '切回加簽清單：101067011 已自動變為「課程已成功加簽」，且兩張清單的「已異動科目數」各自獨立計算為 1！',
+        '切回加簽清單：101067011 已自動變為「' + ADD_OK_TEXT + '」，且兩張清單的「已異動科目數」各自獨立計算為 1！',
       ],
       status(S) {
         const add = S.cal.find(x => x.code === '101067011');
         const drp = S.cdl.find(x => x.code === '101067021');
         if (!add && !drp) return 'todo';
-        return add && drp && add.confirm === '課程已成功加簽' && drp.confirm === '退課成功' ? 'done' : 'progress';
+        return add && drp && add.confirm === ADD_OK_TEXT && drp.confirm === DROP_OK_TEXT ? 'done' : 'progress';
       },
     },
     {
@@ -117,7 +120,8 @@
       ],
       status(S) {
         const r = S.cal.find(x => x.code === '032002011');
-        return r ? 'done' : 'todo';
+        if (!r) return 'todo';
+        return S.downloadedConflicts ? 'done' : 'progress';
       },
     },
   ];
@@ -235,6 +239,13 @@
   ];
 
   // ---------------- 頂部橫幅 ----------------
+  function syncBannerOffset() {
+    const banner = document.getElementById('practiceVersionBanner');
+    if (!banner) return;
+    const h = Math.ceil(banner.getBoundingClientRect().height);
+    document.documentElement.style.setProperty('--practice-banner-h', `${h}px`);
+  }
+
   function injectBanner() {
     if (document.getElementById('practiceVersionBanner')) return;
     const collapsed = sessionStorage.getItem(BANNER_KEY) === '1';
@@ -267,11 +278,18 @@
         </div>
       </div>`;
     document.body.prepend(banner);
+    syncBannerOffset();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => syncBannerOffset()).observe(banner);
+    }
+    window.addEventListener('resize', syncBannerOffset);
 
     document.getElementById('togglePracticeBannerBtn').addEventListener('click', function () {
       const isNowCollapsed = banner.classList.toggle('is-collapsed');
       this.textContent = isNowCollapsed ? '展開聲明' : '收合';
       sessionStorage.setItem(BANNER_KEY, isNowCollapsed ? '1' : '0');
+      syncBannerOffset();
+      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(syncBannerOffset);
     });
   }
 
@@ -644,10 +662,20 @@
     t.show();
   }
 
+  function syncQuotaNotice() {
+    const el = document.getElementById('practiceQuotaNotice');
+    if (!el) return;
+    const sem = (CFG.meta && CFG.meta.semesterShort) || '115/2';
+    const cMax = (CFG.rules && CFG.rules.creditMax) ?? 25;
+    const cMin = (CFG.rules && CFG.rules.creditMin) ?? 12;
+    el.textContent = `${sem}開放線上填問卷的科目數共8科、所填問卷份數共8份、初選加點總計800點。初選分發學分上限${cMax}學分，本學期修習學分上限${cMax}學分、下限${cMin}學分。`;
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     injectBanner();
     injectSpecModal();
     injectGuideDrawer();
+    syncQuotaNotice();
     refreshLiveState();
 
     window.addEventListener('practice:updated', refreshLiveState);
