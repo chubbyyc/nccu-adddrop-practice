@@ -1,0 +1,667 @@
+// 共用練習輔助介面：頂部封測聲明橫幅、版本差異說明彈窗、即時狀態列、
+// 互動練習任務引導（6 大情境＋一鍵填入表單）、衝堂 4×3 交叉對照表、三階段時程速查、自動重試提示 Toast。
+(function () {
+  const CFG = window.SIMULATOR_CONFIG || { meta: {}, rules: {}, specStatus: { confirmed: [], inferred: [], notSimulated: [] } };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const BANNER_KEY = 'nccu-practice-banner-collapsed';
+
+  // 頁面判斷：只有主畫面（有 #calForm 與 #cdlForm）啟用互動引導抽屜與即時狀態列
+  const isRegSubPage = () => Boolean(document.getElementById('calForm') && document.getElementById('cdlForm'));
+
+  // ---------------- 6 大練習任務定義 ----------------
+  const MISSIONS = [
+    {
+      id: 'standard-add',
+      title: '1. 標準三階段加簽（需學生確認）',
+      goal: '練習「登記 → 教師同意 → 學生確認」完整流程。',
+      fills: [{ kind: 'cal', code: '206057001', reason: '想修習數位治理相關課程', label: '填入加簽：206057001 科技與政府' }],
+      steps: [
+        '在「1 登記」階段，填入 206057001 科技與政府（三D56，開放加簽、學生確認）並送出。',
+        '前往「切換為授課教師」按「同意」，再切到「3 學生確認」階段。',
+        '在「加簽清單」按「確認」並確定，觀察狀態變為「課程已成功加簽」。',
+      ],
+      status(S) {
+        const r = S.cal.find(x => x.code === '206057001');
+        if (!r) return 'todo';
+        return r.confirm === '課程已成功加簽' ? 'done' : 'progress';
+      },
+    },
+    {
+      id: 'pending-conflict',
+      title: '2. 兩門同意科目衝堂，二選一預警',
+      goal: '體驗同時獲同意的衝堂科目，在按「確認」前跳出的預警視窗。',
+      fills: [
+        { kind: 'cal', code: '206057001', reason: '練習衝堂二選一（A）', label: '填入：206057001 科技與政府' },
+        { kind: 'cal', code: '305009011', reason: '練習衝堂二選一（B）', label: '填入：305009011 人力資源管理' },
+      ],
+      steps: [
+        '在「1 登記」階段先後加簽 206057001 科技與政府（三D56）與 305009011 人力資源管理（三D56，注意先修資格備註）。',
+        '在教師端兩門皆按「同意」，切到「3 學生確認」。',
+        '任選一門點「確認」，查看「與下列尚未完成的『需學生確認』加簽科目衝堂」提示視窗。',
+      ],
+      status(S) {
+        const a = S.cal.find(x => x.code === '206057001');
+        const b = S.cal.find(x => x.code === '305009011');
+        if (!a && !b) return 'todo';
+        if (a && b && (a.confirm === '課程已成功加簽' || b.confirm === '課程已成功加簽')) return 'done';
+        return 'progress';
+      },
+    },
+    {
+      id: 'instant-add',
+      title: '3. 核定即加簽（無須學生確認）',
+      goal: '觀察教師一按同意就直接進入選課清單且計入加簽額度的課程。',
+      fills: [{ kind: 'cal', code: '000604031', reason: '想加強法學基礎', label: '填入加簽：000604031 商事法' }],
+      steps: [
+        '登記 000604031 商事法（一78，注意備註第一行紅字「核定同意後,課程直接加選,學生無須再確認」）。',
+        '切換為授課教師按「同意」。',
+        '無須進確認階段按確認，選課清單與已異動科目數立即更新！',
+      ],
+      status(S) {
+        const r = S.cal.find(x => x.code === '000604031');
+        if (!r) return 'todo';
+        return r.confirm === '課程已成功加簽' ? 'done' : 'progress';
+      },
+    },
+    {
+      id: 'swap-auto-retry',
+      title: '4. 衝堂換班＋退課後自動重試',
+      goal: '體驗「核定即加簽」先卡在待完成衝堂，確認退掉舊班後自動加簽成功。',
+      fills: [
+        { kind: 'cal', code: '101067011', reason: '改選同時段陳英傑老師班級', label: '填入加簽新班：101067011 詞選' },
+        { kind: 'cdl', code: '101067021', reason: '換班退掉原班級', label: '填入退課舊班：101067021 詞選' },
+      ],
+      steps: [
+        '在「1 登記」階段，加簽新班 101067011 詞選（核定即加簽，三234）並退課已選舊班 101067021 詞選（學生確認退課，三234）。',
+        '在教師端將兩筆都按「同意」，前往「3 學生確認」。',
+        '先看加簽清單顯示「核定同意，待完成加簽：衝堂。退課成功後將自動重試。」；再至退課清單確認退掉 101067021（彈窗顯示「退選成功。」）。',
+        '切回加簽清單：101067011 已自動變為「課程已成功加簽」，且兩張清單的「已異動科目數」各自獨立計算為 1！',
+      ],
+      status(S) {
+        const add = S.cal.find(x => x.code === '101067011');
+        const drp = S.cdl.find(x => x.code === '101067021');
+        if (!add && !drp) return 'todo';
+        return add && drp && add.confirm === '課程已成功加簽' && drp.confirm === '退課成功' ? 'done' : 'progress';
+      },
+    },
+    {
+      id: 'special-settings',
+      title: '5. 不開放加簽／不可退選 vs 課程已結束',
+      goal: '分辨「備註提醒但仍可登記」與「剛性阻擋無法登記」的差異。',
+      fills: [
+        { kind: 'cal', code: '206786001', reason: '已洽老師詢問是否可加簽', label: '填入加簽（不開放但可登）：206786001' },
+        { kind: 'cdl', code: '206050002', reason: '測試不可退選但可登記', label: '填入退課（不可退選）：206050002' },
+        { kind: 'cal', code: '206075001', reason: '測試課程已結束阻擋', label: '填入加簽（已結束會擋）：206075001' },
+      ],
+      steps: [
+        '嘗試加簽 206786001 永續社群發展與管理：可成功登記，但備註會提醒「不開放加簽，請洽教師或系所」。',
+        '嘗試退課 206050002 行政學：選課清單原本即標註「不得退選…」，退課清單仍可登記且標示紅字「核定即退課」。',
+        '嘗試加簽 206075001 組織理論與管理：因「課程已結束」，會跳訊息阻擋登記。',
+      ],
+      status(S) {
+        const hasOpenNo = S.cal.some(x => x.code === '206786001');
+        const hasDropNo = S.cdl.some(x => x.code === '206050002');
+        if (hasOpenNo && hasDropNo) return 'done';
+        if (hasOpenNo || hasDropNo) return 'progress';
+        return 'todo';
+      },
+    },
+    {
+      id: 'limited-and-export',
+      title: '6. 限額課程提醒與衝堂報表下載',
+      goal: '查看大學英文／體育限額與候補說明，並下載「加簽衝堂科目檢視.txt」。',
+      fills: [{ kind: 'cal', code: '032002011', reason: '練習限額課程與衝堂報表', label: '填入加簽：032002011 大學英文（二）' }],
+      steps: [
+        '登記 032002011 大學英文（二）（三D56，核定即加簽），觀察長篇 46 人限額與遞補序說明。',
+        '點擊加簽清單右上角的「衝堂科目檢視下載」，檢查產出的文字檔是否含「115 學年第 2 學期」與「重疊節次：」。',
+      ],
+      status(S) {
+        const r = S.cal.find(x => x.code === '032002011');
+        return r ? 'done' : 'todo';
+      },
+    },
+  ];
+
+  // ---------------- 4×3 衝堂組合對照表資料（忠實重現 2026_12.16_v1.docx image24.png） ----------------
+  const MATRIX_ROWS = [
+    {
+      id: 'sc-sc',
+      drop: 'student',
+      add: 'student',
+      label: '1. 兩科皆「需學生確認」',
+      sub: 'A 退課：學生確認<br>B 加簽：學生確認',
+      cells: {
+        'agree-agree': {
+          desc: '先辦 A 科退課確認，再辦 B 科加簽確認',
+          outcome: '→ A 退課完成、B 選上',
+          tone: 'ok',
+          risk: false,
+        },
+        'agree-disagree': {
+          desc: '・有辦 A 退課確認 → A 退課完成、B 未選上<br>・未辦 A 退課確認 → A 維持、B 未選上',
+          outcome: '依學生是否確認 A 科決定',
+          tone: 'warn',
+          risk: false,
+        },
+        'disagree-agree': {
+          desc: 'A 無法退課；B 因衝堂存在無法點選加簽「確認」',
+          outcome: '→ A 維持、B 無法選上',
+          tone: 'danger',
+          risk: false,
+        },
+      },
+    },
+    {
+      id: 'auto-auto',
+      drop: 'auto',
+      add: 'auto',
+      label: '2. 兩科皆「不需學生確認」',
+      sub: 'A 退課：核定即退課<br>B 加簽：核定即加簽',
+      cells: {
+        'agree-agree': {
+          desc: '無需學生確認（系統自動處理）',
+          outcome: '→ A 退課完成、B 選上',
+          tone: 'ok',
+          risk: false,
+        },
+        'agree-disagree': {
+          desc: '無需學生確認（系統自動處理）',
+          outcome: '→ A 退課完成、B 未選上（⚠ 兩頭空！）',
+          tone: 'danger',
+          risk: true,
+        },
+        'disagree-agree': {
+          desc: 'A 無法退課，B 因衝堂存在',
+          outcome: '→ A 維持、B 無法選上',
+          tone: 'danger',
+          risk: false,
+        },
+      },
+    },
+    {
+      id: 'sc-auto',
+      drop: 'student',
+      add: 'auto',
+      label: '3. A 科「需學生確認」<br>B 科「核定即加簽」',
+      sub: 'A 退課：學生確認<br>B 加簽：核定即加簽',
+      cells: {
+        'agree-agree': {
+          desc: '・先辦 A 退課確認（自動重試無誤）→ A 退課完成、B 選上<br>・未辦 A 退課確認 → A 維持、B 無法選上',
+          outcome: '依學生是否確認 A 科決定',
+          tone: 'ok',
+          risk: false,
+        },
+        'agree-disagree': {
+          desc: '・有辦 A 退課確認 → A 退課完成、B 未選上<br>・未辦 A 退課確認 → A 維持、B 未選上',
+          outcome: '依學生是否確認 A 科決定',
+          tone: 'warn',
+          risk: false,
+        },
+        'disagree-agree': {
+          desc: 'A 無法退課，B 因衝堂存在',
+          outcome: '→ A 維持、B 無法選上',
+          tone: 'danger',
+          risk: false,
+        },
+      },
+    },
+    {
+      id: 'auto-sc',
+      drop: 'auto',
+      add: 'student',
+      label: '4. A 科「核定即退課」<br>B 科「需學生確認」',
+      sub: 'A 退課：核定即退課<br>B 加簽：學生確認',
+      cells: {
+        'agree-agree': {
+          desc: 'A 核定即退課完成；再辦 B 科加簽確認',
+          outcome: '→ A 退課完成、B 選上',
+          tone: 'ok',
+          risk: false,
+        },
+        'agree-disagree': {
+          desc: 'A 核定即退課完成，無法撤回',
+          outcome: '→ A 退課完成、B 無法選上（⚠ 兩頭空！）',
+          tone: 'danger',
+          risk: true,
+        },
+        'disagree-agree': {
+          desc: 'A 無法退課；B 因衝堂存在無法辦理加簽「確認」',
+          outcome: '→ A 維持、B 無法選上',
+          tone: 'danger',
+          risk: false,
+        },
+      },
+    },
+  ];
+
+  // ---------------- 頂部橫幅 ----------------
+  function injectBanner() {
+    if (document.getElementById('practiceVersionBanner')) return;
+    const collapsed = sessionStorage.getItem(BANNER_KEY) === '1';
+    const meta = CFG.meta || {};
+    const banner = document.createElement('div');
+    banner.id = 'practiceVersionBanner';
+    if (collapsed) banner.classList.add('is-collapsed');
+
+    const guideBtn = isRegSubPage()
+      ? `<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas" data-bs-target="#practiceGuideDrawer" id="openPracticeGuideBtn">
+           <i class="fa-solid fa-compass me-1"></i>練習引導 &amp; 衝堂對照表
+           <span class="badge bg-light text-primary ms-1" id="practiceMissionBadge">0/${MISSIONS.length}</span>
+         </button>`
+      : '';
+
+    banner.innerHTML = `
+      <div class="practice-banner-inner">
+        <span class="practice-badge-unofficial">
+          <i class="fa-solid fa-triangle-exclamation"></i>${esc(meta.bannerTag || '封測參考版・非官方系統')}
+        </span>
+        <span class="practice-banner-text">${esc(meta.bannerText || '本網站依據封測版製作，最終畫面與規則請以正式系統為準。')}</span>
+        <div class="practice-banner-actions">
+          ${guideBtn}
+          <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#practiceSpecModal">
+            <i class="fa-solid fa-circle-info me-1"></i>版本差異說明
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="togglePracticeBannerBtn">
+            ${collapsed ? '展開聲明' : '收合'}
+          </button>
+        </div>
+      </div>`;
+    document.body.prepend(banner);
+
+    document.getElementById('togglePracticeBannerBtn').addEventListener('click', function () {
+      const isNowCollapsed = banner.classList.toggle('is-collapsed');
+      this.textContent = isNowCollapsed ? '展開聲明' : '收合';
+      sessionStorage.setItem(BANNER_KEY, isNowCollapsed ? '1' : '0');
+    });
+  }
+
+  // ---------------- 「版本差異說明」Modal ----------------
+  function injectSpecModal() {
+    if (document.getElementById('practiceSpecModal')) return;
+    const meta = CFG.meta || {};
+    const spec = CFG.specStatus || { confirmed: [], inferred: [], notSimulated: [] };
+    const listHtml = arr => arr.map(item => `<li class="mb-1">${esc(item)}</li>`).join('');
+
+    const el = document.createElement('div');
+    el.innerHTML = `
+      <div class="modal fade" id="practiceSpecModal" tabindex="-1" aria-labelledby="practiceSpecModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+          <div class="modal-content">
+            <div class="modal-header bg-warning-subtle">
+              <h5 class="modal-title fw-bold" id="practiceSpecModalLabel">
+                <i class="fa-solid fa-code-compare me-2"></i>版本差異與推測說明（${esc(meta.version || '封測參考版')}）
+              </h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+            </div>
+            <div class="modal-body">
+              <div class="alert alert-warning small mb-3">
+                <strong>重要提醒：</strong>電算中心仍在修正正式選課系統，封測版畫面、提示文字與細節可能與最終上線版不同。本模擬器將所有設定集中於 <code>Scripts/simulator-config.js</code>，日後可快速同步最終版公告。
+                <hr class="my-2">
+                <div><strong>依據來源：</strong></div>
+                <ul class="mb-0 ps-3">
+                  <li>封測站原始畫面與前端檢核程式：${esc(meta.betaDate || '2026/12/18')}</li>
+                  <li>${esc(meta.manualRef || '')}</li>
+                  <li>${esc(meta.courseDataRef || '')}</li>
+                </ul>
+              </div>
+
+              <h6 class="fw-bold text-success"><i class="fa-solid fa-circle-check me-1"></i>已確定（與封測程式 / 12/16 v1 手冊截圖對齊）</h6>
+              <ul class="small mb-3">${listHtml(spec.confirmed)}</ul>
+
+              <h6 class="fw-bold text-warning-emphasis"><i class="fa-solid fa-circle-question me-1"></i>推測／待電算中心確認（可能隨最終版調整）</h6>
+              <ul class="small mb-3">${listHtml(spec.inferred)}</ul>
+
+              <h6 class="fw-bold text-secondary"><i class="fa-solid fa-clock me-1"></i>尚未模擬（正式系統另有之機制）</h6>
+              <ul class="small mb-0">${listHtml(spec.notSimulated)}</ul>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">關閉</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(el.firstElementChild);
+  }
+
+  // ---------------- 練習引導 Offcanvas（僅主畫面） ----------------
+  let matrixState = { drop: 'auto', add: 'student', result: 'agree-disagree' };
+
+  function renderMissionsHtml(S) {
+    const isReg = S.stage === 'register';
+    const stageNotice = isReg
+      ? ''
+      : `<div class="alert alert-info py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
+           <span>目前在「${esc((window.PracticeStore.STAGES[S.stage] || {}).label || S.stage)}」階段，需切回「1 登記」才能送出加簽／退課申請。</span>
+           <button type="button" class="btn btn-sm btn-primary text-nowrap ms-2" data-switch-stage="register">切回 1 登記</button>
+         </div>`;
+    let doneCount = 0;
+    const cards = MISSIONS.map(m => {
+      const st = m.status(S);
+      if (st === 'done') doneCount++;
+      const badge = st === 'done'
+        ? '<span class="badge bg-success">已完成</span>'
+        : st === 'progress'
+          ? '<span class="badge bg-warning text-dark">進行中</span>'
+          : '<span class="badge bg-secondary">未開始</span>';
+      const fillBtns = m.fills.map(f =>
+        `<button type="button" class="btn btn-sm ${f.kind === 'cal' ? 'btn-outline-primary' : 'btn-outline-danger'}"
+          data-fill-kind="${esc(f.kind)}" data-fill-code="${esc(f.code)}" data-fill-reason="${esc(f.reason)}">
+          <i class="fa-solid fa-wand-magic-sparkles me-1"></i>${esc(f.label)}
+        </button>`
+      ).join(' ');
+      return `
+        <div class="practice-mission-card mb-3 ${st === 'done' ? 'is-done' : st === 'progress' ? 'is-progress' : ''}">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div class="fw-bold">${esc(m.title)}</div>
+            ${badge}
+          </div>
+          <div class="small text-muted mt-1">${esc(m.goal)}</div>
+          <ol class="practice-mission-steps">${m.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+          <div class="d-flex flex-wrap gap-2">${fillBtns}</div>
+        </div>`;
+    }).join('');
+    return { html: stageNotice + cards, doneCount };
+  }
+
+  function renderMatrixTab() {
+    const activeRow = MATRIX_ROWS.find(r => r.drop === matrixState.drop && r.add === matrixState.add) || MATRIX_ROWS[0];
+    const activeCell = activeRow.cells[matrixState.result];
+    const alertCls = activeCell.risk ? 'alert-danger' : activeCell.tone === 'ok' ? 'alert-success' : activeCell.tone === 'warn' ? 'alert-warning' : 'alert-secondary';
+
+    const rowsHtml = MATRIX_ROWS.map(r => {
+      const cols = ['agree-agree', 'agree-disagree', 'disagree-agree'].map(colKey => {
+        const c = r.cells[colKey];
+        const isHi = r.id === activeRow.id && colKey === matrixState.result;
+        const toneCls = c.tone === 'ok' ? 'cm-outcome-ok' : c.tone === 'warn' ? 'cm-outcome-warn' : 'cm-outcome-danger';
+        return `<td class="cm-cell ${c.risk ? 'is-risk' : ''} ${isHi ? 'is-highlighted' : ''}"
+          data-cm-drop="${r.drop}" data-cm-add="${r.add}" data-cm-result="${colKey}" style="cursor:pointer;">
+          <div>${c.desc}</div>
+          <span class="cm-outcome-pill ${toneCls}">${esc(c.outcome)}</span>
+        </td>`;
+      }).join('');
+      return `<tr><td class="cm-row-head">${r.label}<div class="small fw-normal text-muted mt-1">${r.sub}</div></td>${cols}</tr>`;
+    }).join('');
+
+    return `
+      <div class="border rounded bg-light p-3 mb-3">
+        <div class="small fw-bold mb-2">情境互動試算（點擊選項或下方任一表格）</div>
+        <div class="row g-2 small">
+          <div class="col-sm-4">
+            <label class="form-label mb-1 fw-semibold">A 科退課確認方式</label>
+            <select class="form-select form-select-sm" id="cmDropSel">
+              <option value="student" ${matrixState.drop === 'student' ? 'selected' : ''}>需學生確認退課</option>
+              <option value="auto" ${matrixState.drop === 'auto' ? 'selected' : ''}>核定即退課（免確認）</option>
+            </select>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label mb-1 fw-semibold">B 科加簽確認方式</label>
+            <select class="form-select form-select-sm" id="cmAddSel">
+              <option value="student" ${matrixState.add === 'student' ? 'selected' : ''}>需學生確認加簽</option>
+              <option value="auto" ${matrixState.add === 'auto' ? 'selected' : ''}>核定即加簽（免確認）</option>
+            </select>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label mb-1 fw-semibold">教師／系所審核結果</label>
+            <select class="form-select form-select-sm" id="cmResultSel">
+              <option value="agree-agree" ${matrixState.result === 'agree-agree' ? 'selected' : ''}>① A 同意、B 同意</option>
+              <option value="agree-disagree" ${matrixState.result === 'agree-disagree' ? 'selected' : ''}>② A 同意、B 不同意</option>
+              <option value="disagree-agree" ${matrixState.result === 'disagree-agree' ? 'selected' : ''}>③ A 不同意、B 同意</option>
+            </select>
+          </div>
+        </div>
+        <div class="alert ${alertCls} py-2 px-3 mt-3 mb-0 small">
+          <strong>試算結果：</strong>${esc(activeCell.outcome)}
+          ${activeCell.risk ? '<div class="mt-1"><strong>高風險提醒：</strong>若 A 科設定為「核定即退課」，教師一同意 A 就會直接退掉；此時若 B 科不同意，您將同時失去 A 與 B 兩門課！登記前務必先去「課程查詢 → ⋯ → 選課設定」確認。</div>' : ''}
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="conflict-matrix-table">
+          <thead>
+            <tr>
+              <th class="cm-corner">科目確認方式組合<br><span class="small fw-normal">（A 科退課 ／ B 科加簽）</span></th>
+              <th class="cm-col-1">① A 同意、B 同意</th>
+              <th class="cm-col-2">② A 同意、B 不同意</th>
+              <th class="cm-col-3">③ A 不同意、B 同意</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="small text-muted mt-2">對照來源：${esc((CFG.meta && CFG.meta.manualRef) || '教務處 2026.12.16 v1 操作說明')}。</div>`;
+  }
+
+  function renderTimelineTab() {
+    const r = CFG.rules || {};
+    return `
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <div class="practice-timeline-card">
+            <div class="badge bg-secondary mb-1">開學第 1–6 天</div>
+            <div class="fw-bold">加退選（作業不變、時程縮短）</div>
+            <div class="small text-muted mt-1">「遞補＋登記」合計上限 50 科；每日 17:00 系統關閉 2 小時進行遞補分發。第 4–6 天與加簽暨退課登記併行。</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="practice-timeline-card border-primary">
+            <div class="badge bg-primary mb-1">開學第 4–7 天（模擬器階段 1）</div>
+            <div class="fw-bold">加簽暨退課登記階段</div>
+            <div class="small text-muted mt-1">加退選結束後第 7 天仍可補登加簽／退課。加簽登記合計上限 <strong>${r.registerLimit ?? 10} 門</strong>（同名／體育必修 002／全民國防限 <strong>${r.sameCourseLimit ?? 3} 門</strong>）；退課不限門數。</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="practice-timeline-card border-warning">
+            <div class="badge bg-warning text-dark mb-1">開學第 8–12 天（模擬器階段 2）</div>
+            <div class="fw-bold">教師／開課單位線上核定</div>
+            <div class="small text-muted mt-1">學生登記端關閉，由教師／系所審查（含行政端最後清查）。「核定即加簽／核定即退課」科目會在此階段直接處理。</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="practice-timeline-card border-success">
+            <div class="badge bg-success mb-1">開學第 13–14 天（模擬器階段 3）</div>
+            <div class="fw-bold">學生加簽暨退課確認階段</div>
+            <div class="small text-muted mt-1">需學生親自按「確認」。加簽額度上限：<strong>學士班 ${r.changeLimit ?? 6} 門／碩博班 ${r.gradChangeLimit ?? 4} 門</strong>（含核定即加簽）。退課無上限，但低於學分下限（${r.creditMin ?? 12}）本學期修課成績皆不採計。</div>
+          </div>
+        </div>
+      </div>
+
+      <h6 class="fw-bold mb-2">6 項「剛性限制」不可登記課程（行政單位亦無權限）</h6>
+      <ol class="small text-body mb-3 ps-3">
+        <li>學士班一、二年級學生登記碩、博士班及碩博合開課程。</li>
+        <li>課程已結束之科目（如寒暑假提前授課、自主實踐學習）。</li>
+        <li>通識課程設定排除之學系（含雙主修、輔系）學生。</li>
+        <li>特定學程限制（數位內容學程 781 限雙主修生）。</li>
+        <li>開課單位設定僅限特定系所登記之課程。</li>
+        <li>與正課連結的實習課（或副課）不可加簽登記。</li>
+      </ol>
+
+      <h6 class="fw-bold mb-2">雙系統併行提醒（第 4–6 天）</h6>
+      <div class="alert alert-light border small mb-0">
+        若同時在「加退選登記／遞補清單」與「加簽清單」登記換班，且下午 5:00 加退選分發成功並擠退原課時，系統會自動：
+        <ul class="mb-0 mt-1 ps-3">
+          <li>自「加簽清單」移除已選上的新課申請。</li>
+          <li>自「退課清單」移除已被擠退的原課申請。</li>
+          <li>將兩筆移除紀錄寫入「加簽暨退課異動紀錄」（註明系統移除），原課紀錄至「落退選清單」。</li>
+        </ul>
+      </div>`;
+  }
+
+  function injectGuideDrawer() {
+    if (!isRegSubPage() || document.getElementById('practiceGuideDrawer')) return;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <div class="offcanvas offcanvas-end" tabindex="-1" id="practiceGuideDrawer" aria-labelledby="practiceGuideDrawerLabel">
+        <div class="offcanvas-header bg-light border-bottom">
+          <div>
+            <h5 class="offcanvas-title fw-bold mb-0" id="practiceGuideDrawerLabel">
+              <i class="fa-solid fa-compass text-primary me-2"></i>練習引導 &amp; 規則對照表
+            </h5>
+            <div class="small text-muted" id="practiceDrawerSummary">載入中...</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="關閉"></button>
+        </div>
+        <div class="offcanvas-body">
+          <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="pg-missions-tab" data-bs-toggle="tab" data-bs-target="#pg-missions-pane" type="button" role="tab">互動練習任務</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="pg-matrix-tab" data-bs-toggle="tab" data-bs-target="#pg-matrix-pane" type="button" role="tab">衝堂 4×3 對照表</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="pg-timeline-tab" data-bs-toggle="tab" data-bs-target="#pg-timeline-pane" type="button" role="tab">時程與規則速查</button>
+            </li>
+          </ul>
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="pg-missions-pane" role="tabpanel"></div>
+            <div class="tab-pane fade" id="pg-matrix-pane" role="tabpanel"></div>
+            <div class="tab-pane fade" id="pg-timeline-pane" role="tabpanel">${renderTimelineTab()}</div>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap.firstElementChild);
+
+    // 委派點擊與選單事件（避免內嵌字串逃脫風險）
+    const drawer = document.getElementById('practiceGuideDrawer');
+    drawer.addEventListener('click', function (e) {
+      const sw = e.target.closest('[data-switch-stage]');
+      if (sw && window.practiceSetStage) {
+        window.practiceSetStage(sw.dataset.switchStage);
+        return;
+      }
+      const fill = e.target.closest('[data-fill-kind]');
+      if (fill) {
+        handleOneClickFill(fill.dataset.fillKind, fill.dataset.fillCode, fill.dataset.fillReason);
+        return;
+      }
+      const cell = e.target.closest('[data-cm-result]');
+      if (cell) {
+        matrixState = { drop: cell.dataset.cmDrop, add: cell.dataset.cmAdd, result: cell.dataset.cmResult };
+        refreshMatrixPane();
+      }
+    });
+    drawer.addEventListener('change', function (e) {
+      if (e.target.id === 'cmDropSel') { matrixState.drop = e.target.value; refreshMatrixPane(); }
+      if (e.target.id === 'cmAddSel') { matrixState.add = e.target.value; refreshMatrixPane(); }
+      if (e.target.id === 'cmResultSel') { matrixState.result = e.target.value; refreshMatrixPane(); }
+    });
+
+    refreshMatrixPane();
+  }
+
+  function refreshMatrixPane() {
+    const pane = document.getElementById('pg-matrix-pane');
+    if (pane) pane.innerHTML = renderMatrixTab();
+  }
+
+  function handleOneClickFill(kind, code, reason) {
+    const S = window.PracticeStore ? window.PracticeStore.get() : null;
+    if (S && S.stage !== 'register') {
+      if (confirm('目前不在「1 登記」階段，要立即切換到「1 登記」階段並重新載入嗎？')) {
+        window.practiceSetStage('register');
+      }
+      return;
+    }
+    // 切換到對應分頁（#calLoadBtn / #cdlLoadBtn 會同步呼叫 SwitchWindow 並載入 Partial View）
+    const tabBtn = document.getElementById(kind + 'LoadBtn');
+    if (tabBtn) tabBtn.click();
+    const tb = document.getElementById(kind + 'AddTB');
+    const rtb = document.getElementById(kind + 'AddReasonTB');
+    if (tb) tb.value = code;
+    if (rtb) rtb.value = reason;
+    const offcanvasEl = document.getElementById('practiceGuideDrawer');
+    if (offcanvasEl && window.bootstrap) {
+      const oc = bootstrap.Offcanvas.getInstance(offcanvasEl) || new bootstrap.Offcanvas(offcanvasEl);
+      oc.hide();
+    }
+    if (tb) {
+      tb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      tb.focus();
+    }
+    showToast(`已填入 ${code}`, `請確認理由後點擊「加入我的${kind === 'cal' ? '加簽' : '退課'}清單」。`, 'info');
+  }
+
+  // ---------------- 即時狀態列（頁尾）與任務進度同步 ----------------
+  function refreshLiveState() {
+    if (!window.PracticeStore) return;
+    const S = window.PracticeStore.get();
+    const credits = window.PracticeStore.totalCredits();
+    const rules = CFG.rules || {};
+    const cMax = rules.creditMax ?? 25;
+    const cMin = rules.creditMin ?? 12;
+    const addLimit = rules.changeLimit ?? 6;
+    const stageLabel = (window.PracticeStore.STAGES[S.stage] || {}).label || S.stage;
+
+    const strip = document.getElementById('practiceLiveStatus');
+    if (strip) {
+      const lowCls = credits < cMin ? 'text-danger fw-bold' : '';
+      strip.innerHTML =
+        `<span class="badge bg-dark-subtle text-dark">目前階段：${esc(stageLabel)}</span>` +
+        `<span class="badge ${credits < cMin ? 'bg-danger' : 'bg-secondary'}">目前學分：${credits} / ${cMax}（下限 ${cMin}）</span>` +
+        `<span class="badge bg-primary">已加簽：${S.addDone} / ${addLimit} 門</span>` +
+        `<span class="badge bg-info text-dark">已退課：${S.dropDone} 門</span>` +
+        (lowCls ? `<span class="${lowCls}">低於學分下限！</span>` : '');
+    }
+
+    if (isRegSubPage()) {
+      const { html, doneCount } = renderMissionsHtml(S);
+      const pane = document.getElementById('pg-missions-pane');
+      if (pane) pane.innerHTML = html;
+      const badge = document.getElementById('practiceMissionBadge');
+      if (badge) badge.textContent = `${doneCount}/${MISSIONS.length}`;
+      const summary = document.getElementById('practiceDrawerSummary');
+      if (summary) summary.textContent = `已完成 ${doneCount} / ${MISSIONS.length} 項情境・目前學分 ${credits} / ${cMax}`;
+    }
+  }
+
+  // ---------------- Toast 提示（自動重試成功 / 一鍵填入） ----------------
+  function ensureToastContainer() {
+    let c = document.getElementById('practiceToastContainer');
+    if (!c) {
+      c = document.createElement('div');
+      c.id = 'practiceToastContainer';
+      c.className = 'toast-container';
+      document.body.appendChild(c);
+    }
+    return c;
+  }
+
+  function showToast(title, body, variant) {
+    if (!window.bootstrap || !bootstrap.Toast) return;
+    const container = ensureToastContainer();
+    const headerCls = variant === 'success' ? 'bg-success text-white' : variant === 'warning' ? 'bg-warning text-dark' : 'bg-primary text-white';
+    const toastEl = document.createElement('div');
+    toastEl.className = 'toast shadow';
+    toastEl.setAttribute('role', 'status');
+    toastEl.innerHTML = `
+      <div class="toast-header ${headerCls}">
+        <strong class="me-auto">${esc(title)}</strong>
+        <button type="button" class="btn-close ${variant === 'warning' ? '' : 'btn-close-white'}" data-bs-dismiss="toast" aria-label="關閉"></button>
+      </div>
+      <div class="toast-body small">${esc(body)}</div>`;
+    container.appendChild(toastEl);
+    const t = new bootstrap.Toast(toastEl, { delay: 6500 });
+    toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+    t.show();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    injectBanner();
+    injectSpecModal();
+    injectGuideDrawer();
+    refreshLiveState();
+
+    window.addEventListener('practice:updated', refreshLiveState);
+    window.addEventListener('storage', refreshLiveState);
+    window.addEventListener('practice:autoretried', e => {
+      const codes = (e.detail && e.detail.codes) || [];
+      if (!codes.length) return;
+      const names = codes.map(c => {
+        const info = window.PracticeStore && window.PracticeStore.course(c);
+        return info ? `${c} ${info.name}` : c;
+      }).join('、');
+      showToast('核定即加簽已自動重試成功！', `衝堂／學分限制排除後，系統已自動加入選課清單：${names}。請至「加簽清單」查看最新狀態。`, 'success');
+    });
+  });
+
+  window.PracticeUI = { refresh: refreshLiveState, showToast };
+})();
