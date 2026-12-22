@@ -741,6 +741,7 @@
     ];
     if (!queue.length) return { summary: '目前「登記清單」與「遞補清單」皆無待分發科目。', enrolled: [], blocked: [] };
 
+    const allocatedThisRound = new Set();
     const nextCsl = [];
     const nextWl = [];
     const enrolled = [];
@@ -755,6 +756,14 @@
         return;
       }
       const hits = clashesWithSelectedAll(item.code);
+      const allocatedHit = hits.find(s => allocatedThisRound.has(s.code));
+      if (allocatedHit) {
+        const reason = msg('ALLOCATION_ROUND_CLASH', '與本梯次已分發選上的較高順位科目衝堂，留待下梯次遞補。');
+        addFdl(item.code, item.from === 'wl' ? '遞補清單' : '登記清單', '系統處理', `${reason}（${allocatedHit.code}）`);
+        nextWl.push({ code: item.code, reserve: Boolean(item.reserve), note: reason });
+        blocked.push(label(item.code) + '（與本梯次已選上科目衝堂）');
+        return;
+      }
       const reservedHit = hits.find(s => s.reserve !== false);
       if (reservedHit) {
         addFdl(item.code, item.from === 'wl' ? '遞補清單' : '登記清單', '系統處理', `衝堂（已選科目 ${reservedHit.code} ${C(reservedHit.code)?.name || ''} 設為優先保留），未分發上`);
@@ -800,6 +809,7 @@
         reserve: Boolean(item.reserve),
         note: (removedCal || anyRemovedCdl) ? T.OVERLAP_AUTO_REMOVED : '',
       });
+      allocatedThisRound.add(item.code);
       enrolled.push(label(item.code));
     });
 

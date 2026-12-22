@@ -911,6 +911,25 @@
     });
   }
 
+  function initOverlapTools() {
+    const container = document.getElementById('cslDiv');
+    if (!container || !window.PracticeStore) return;
+    const apply = () => {
+      if (window.PracticeStore.get().stage !== 'overlap') return;
+      // 官方腳本在併行階段隱藏此區；練習版額外顯示，並明確標示延伸工具。
+      const batch = document.getElementById('practiceCslBatchBlock');
+      const sequence = document.getElementById('cslSeqDiv');
+      if (batch) batch.style.display = 'block';
+      if (sequence) sequence.style.display = 'block';
+      container.querySelectorAll('#cslTable th:first-child, #cslTable td:first-child').forEach(cell => cell.style.removeProperty('display'));
+      const saveButton = document.getElementById('cslSeqSaveBtn');
+      const dragging = saveButton && !saveButton.classList.contains('d-none');
+      container.querySelectorAll('#cslSortable tr').forEach(row => { row.draggable = Boolean(dragging); });
+    };
+    if (typeof MutationObserver !== 'undefined') new MutationObserver(apply).observe(container, { childList: true, subtree: true });
+    apply();
+  }
+
   function initExternalStateNotice() {
     if (!isRegSubPage()) return;
     const key = CFG.storageKey || 'nccu-adddrop-practice-v3';
@@ -1059,6 +1078,7 @@
     initFooterToggle();
     initQueryFill();
     initExternalStateNotice();
+    initOverlapTools();
 
     window.addEventListener('practice:updated', refreshLiveState);
     window.addEventListener('storage', refreshLiveState);

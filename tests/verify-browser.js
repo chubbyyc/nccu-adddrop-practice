@@ -196,6 +196,41 @@ async function main() {
     assert.equal(await student.evaluate(() => JSON.stringify(PracticeStore.get())), before);
   });
 
+  await test('batch allocation keeps the first successful preference and reports the other as waiting', async (context, base) => {
+    const page = await context.newPage();
+    await page.goto(base + '/Main/RegSub.html');
+    await page.evaluate(() => PracticeStore.setStage('overlap'));
+    await page.reload();
+    await ready(page);
+    await page.locator('#cslLoadBtn').click();
+    await page.locator('#cslAddBatchTB').fill('032002011 032002031');
+    await page.locator('#cslAddBatchBtn').click();
+    await page.waitForFunction(() => PracticeStore.get().csl.length === 2);
+    await page.locator('#confirmMsgModal .btn-close').click();
+    await page.locator('#cslTable').waitFor();
+    await page.locator('#cslSeqEditBtn').click();
+    await page.waitForFunction(() => [...document.querySelectorAll('#cslSortable tr')].every(row => row.draggable));
+    await page.locator('#cslSortable tr').nth(1).dragTo(page.locator('#cslSortable tr').nth(0));
+    assert((await page.locator('#cslSortable tr').first().innerText()).includes('032002031'));
+    await page.locator('#cslSeqSaveBtn').click();
+    await page.waitForFunction(() => PracticeStore.get().csl[0].code === '032002031');
+    await page.locator('button[onclick="practiceRunAllocation()"]').click();
+    await page.waitForFunction(() => document.getElementById('confirmMsgBody').innerText.includes('遞補分發模擬完成'));
+    await page.locator('#confirmMsgModal.show').waitFor();
+    const summary = await page.locator('#confirmMsgBody').innerText();
+    const successLine = summary.split('\n').find(line => line.includes('分發選上：'));
+    assert(successLine.includes('032002031'));
+    assert(!successLine.includes('032002011'));
+    assert(summary.includes('本梯次已選上科目衝堂'));
+    await page.locator('#confirmMsgModal .btn-close').click();
+    await page.locator('#csLoadBtn').click();
+    await page.waitForFunction(() => document.getElementById('csDiv').innerText.includes('032002031'));
+    assert(!(await page.locator('#csDiv').innerText()).includes('032002011'));
+    await page.locator('#wlLoadBtn').click();
+    await page.waitForFunction(() => document.getElementById('wlDiv').innerText.includes('032002011'));
+    assert((await page.locator('#wlDiv').innerText()).includes('本梯次'));
+  });
+
   console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {

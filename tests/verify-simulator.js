@@ -705,6 +705,25 @@ async function main() {
     assert.strictEqual(JSON.stringify(store.get()), before);
   });
 
+  await test('v1.4: allocation honors saved preferences and never bumps an earlier success in the same round', async () => {
+    for (const reverse of [false, true]) {
+      const c = createSandbox(), store = c.PracticeStore;
+      store.setStage('overlap');
+      await c.fetch('/RegCourseMVCD/Main/addBatchCourseSelectingList', { body: new c.FormData({ cslAddBatchTB: '032002011 032002031' }) });
+      if (reverse) await c.fetch('/RegCourseMVCD/Main/saveCourseSelectingList', { body: await snapshotForm(c, '_CourseSelectingList', { cslSeqDDL1: '2', cslSeqDDL2: '1' }) });
+      const first = reverse ? '032002031' : '032002011';
+      const second = reverse ? '032002011' : '032002031';
+      const result = store.runAllocation();
+      assert(store.get().selected.some(x => x.code === first), 'earlier preference must remain selected');
+      assert(!store.get().selected.some(x => x.code === second));
+      assert.strictEqual(result.enrolled.length, 1);
+      assert.strictEqual(result.blocked.length, 1);
+      assert(store.get().wl.some(x => x.code === second));
+      assert(store.get().fdl.some(x => x.code === second && x.how.includes('本梯次')));
+      assert.strictEqual(store.get().selected.find(x => x.code === first).reserve, false);
+    }
+  });
+
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);
 }
 
