@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>課程查詢與選課設定（練習網站）</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <link rel="stylesheet" href="../Styles/style.css">
@@ -19,7 +20,7 @@
     </nav>
     <div class="container-fluid px-lg-5 mt-4">
         <div class="alert alert-secondary shadow-sm small">
-            正式的「全校課程查詢系統」為獨立網站。此處列出教務處測試資料（115.10.29）共 164 門課；點擊右側「<strong>⋯</strong>」按鈕可開啟比照官方 12/16 v1 手冊截圖的「<strong>加簽暨退課選課設定</strong>」視窗（含大學英文／體育限額提醒）。
+            正式的「全校課程查詢系統」為獨立網站。此處列出教務處測試資料（115.10.29，164 門）並疊加 13 門標記「<span class="badge bg-dark-subtle text-dark">規則示範</span>」的體育必修／全民國防／剛性限制示範課；點擊右側「<strong>⋯</strong>」可開啟比照手冊截圖的「<strong>加簽暨退課選課設定</strong>」與「<strong>初選暨加退選選課設定</strong>」視窗。
         </div>
 
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
@@ -36,7 +37,9 @@
             <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="instantDrop">核定即退課</button>
             <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="noDrop">不可退選</button>
             <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="ended">課程已結束</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="limited">限額課程（大學英文）</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="limited">限額課程（體育／大學英文）</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="rigid">剛性限制示範課</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="demoSpecial">體育／國防示範課</button>
             <button type="button" class="btn btn-sm btn-outline-secondary qry-filter-chip" data-filter="selected">目前選課清單</button>
         </div>
 
@@ -124,6 +127,8 @@
             if (filter === 'noDrop') return !c.canDrop;
             if (filter === 'ended') return Boolean(c.ended);
             if (filter === 'limited') return isLimited(code);
+            if (filter === 'rigid') return Boolean(c.rigidRule || c.ended);
+            if (filter === 'demoSpecial') return Boolean(c.demo && (isLimited(code) || (c.name && c.name.indexOf('全民國防') >= 0)));
             if (filter === 'selected') return selectedSet.has(code);
             return true;
         }
@@ -141,8 +146,10 @@
                 if (q && code.indexOf(q) < 0 && c.name.indexOf(q) < 0 && c.teacher.indexOf(q) < 0) return;
                 matched++;
                 var badges = [];
+                if (c.demo) badges.push('<span class="badge bg-dark-subtle text-dark">規則示範</span>');
                 if (selectedSet.has(code)) badges.push('<span class="badge bg-info text-dark">已選上</span>');
                 if (isLimited(code)) badges.push('<span class="badge bg-warning text-dark">限額</span>');
+                if (c.rigidRule) badges.push('<span class="badge bg-danger-subtle text-danger-emphasis">' + esc(c.rigidLabel || '剛性限制') + '</span>');
                 if (c.ended) badges.push('<span class="badge bg-secondary">已結束</span>');
                 if (!c.canDrop) badges.push('<span class="badge bg-danger">不可退選</span>');
 
@@ -199,21 +206,31 @@
                 ? '核定即退課，無須再確認<br>Approved and dropped immediately; no further confirmation is required'
                 : '學生確認<br>Student confirmation';
 
+            var allowWaitlist = Boolean(c.canAdd && !c.ended && !c.rigidRule);
             var extraInfo = [];
+            if (c.demo) extraInfo.push('<span class="badge bg-dark-subtle text-dark me-1">規則示範課（非教務處原測試資料）</span>');
+            if (c.rigidRule) extraInfo.push('<span class="badge bg-danger-subtle text-danger-emphasis me-1">剛性限制：' + esc(c.rigidLabel || c.rigidRule) + '</span>');
             if (c.ended) extraInfo.push('<span class="badge bg-secondary me-1">課程已結束（不可加簽登記）</span>');
             if (c.prereq) extraInfo.push('<div class="small text-muted mt-1">先修科目：' + esc(c.prereq) + '</div>');
 
             document.getElementById('courseSettingModalBody').innerHTML =
-                '<div class="small text-muted mb-2">授課教師：' + esc(c.teacher) + '　｜　上課時間：' + esc(c.time) + (c.limit ? '　｜　測試資料限制人數：' + esc(c.limit) : '') + '</div>' +
+                '<div class="small text-muted mb-2">授課教師：' + esc(c.teacher) + '　｜　上課時間：' + esc(c.time) + (c.limit ? '　｜　限制人數：' + esc(c.limit) : '') + '</div>' +
                 (extraInfo.length ? '<div class="mb-2">' + extraInfo.join('') + '</div>' : '') +
                 '<div class="fw-bold mb-2">□加簽暨退課選課設定 Course Add Authorization and Drop Settings：</div>' +
                 limitedBox +
-                '<table class="course-setting-table">' +
+                '<table class="course-setting-table mb-3">' +
                     '<tbody>' +
                         '<tr><td class="cs-label">是否開放加簽<br><span class="fw-normal small">Manual Adding Allowed</span></td><td class="cs-val">' + openSignHtml + '</td></tr>' +
                         '<tr><td class="cs-label">是否開放退課<br><span class="fw-normal small">Course Drop Available</span></td><td class="cs-val">' + canDropHtml + '</td></tr>' +
                         '<tr><td class="cs-label">加簽確認<br><span class="fw-normal small">Add authorization confirmation</span></td><td class="cs-val">' + addConfirmHtml + '</td></tr>' +
                         '<tr><td class="cs-label">退課確認<br><span class="fw-normal small">Course Drop confirmation</span></td><td class="cs-val">' + dropConfirmHtml + '</td></tr>' +
+                    '</tbody>' +
+                '</table>' +
+                '<div class="fw-bold mb-2">□初選暨加退選選課設定 Initial Course Selection and Add/Drop Settings：</div>' +
+                '<table class="course-setting-table text-center">' +
+                    '<tbody>' +
+                        '<tr><td class="cs-label w-100">是否參加遞補<br><span class="fw-normal small">Auto-Added From Course Selection Wait &amp; Course-Selecting List</span></td></tr>' +
+                        '<tr><td class="fw-semibold">' + (allowWaitlist ? '是 Yes' : '否 No') + '</td></tr>' +
                     '</tbody>' +
                 '</table>';
 
