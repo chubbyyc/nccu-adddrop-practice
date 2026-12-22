@@ -10,7 +10,7 @@
 - **目前版本**：`v1.4（封測參考版・完整互動演練）`
   - 已合併 PR #1、PR #2、PR #3、PR #4（全部在 `chubbyyc/nccu-adddrop-practice`）
   - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 PR #4 已合併，main 的 verify／browser 通過；後續修正結果請見對應 Fork PR
-  - 自動化驗證套件（`tests/verify-simulator.js`）：`58 / 58 PASS`（另有 17 組瀏覽器測試）（本機）
+  - 自動化驗證套件（`tests/verify-simulator.js`）：`58 / 58 PASS`（另有 20 組瀏覽器測試，Chromium／WebKit 各執行）（本機）
 
 ## 2. 不可違反的邊界與慣例
 1. **官方原始檔案維持 0 diff**：**絕對不要修改**以下三個檔案（維持與 `upstream/main` 完全一致）：
@@ -31,12 +31,12 @@
 | `Scripts/mock-server.js` | 攔截 `/RegCourseMVCD/Main/*` 的 `fetch` 請求；實作 `localStorage` 狀態、五階段流程、併行遞補分發、自動重試、教師審核／預覽／撤銷重審、5 組一鍵情境包、課表衝堂預覽、`auditCoursesSelected` |
 | `Scripts/practice-ui.js` | 全站非官方聲明橫幅、`版本差異說明` 彈窗、`練習引導 & 衝堂對照表` 抽屜（含 `一鍵情境包`、`我的課表`、6 題小測驗、9 任務、4×3 對照表、三階段時程）、頁尾收合與 `ResizeObserver` 留白同步 |
 | `Styles/practice.css` | 練習版附加樣式（橫幅、對照表、課表衝堂覆蓋層、情境包卡片、頁尾收合） |
-| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.9`） |
-| `Home/Index.html` | 登入頁（響應式登入表單＋`?v=1.4.9`） |
+| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.10`） |
+| `Home/Index.html` | 登入頁（響應式登入表單＋`?v=1.4.10`） |
 | `Teacher/index.html` | 教師審核示意頁（批次同意／不同意、核定預覽、`撤銷重審`、1280px 無水平裁切） |
 | `Qry/index.html` | 課程查詢頁（`⋯` 雙語選課設定彈窗、示範課篩選、`與課表衝堂` 紅標與 `不與課表衝堂` 篩選） |
 | `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（58 項測試） |
-| `tests/verify-browser.js` | Playwright 瀏覽器回歸（17 組） |
+| `tests/verify-browser.js` | Playwright 瀏覽器回歸（20 組，雙引擎） |
 | `.github/workflows/verify.yml` | push / PR 至 `main` 時逐檔 `node --check` 並執行測試 |
 
 ## 4. 後續待辦清單（v1.4+）
@@ -113,6 +113,13 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 - 十二格換課驗證每格執行四個分支（兩種審核順序 × 確認／不確認退課），共 48 次；另補初選帶入、候補時間、容量、重入隊及撤銷保護測試，核心共 58 項。瀏覽器共 17 組，新增手機完整第 1–3 天流程、真實審核／逐一釋席，以及 Qry／教師 320–1600px 檢查。
 - 手機焦點避讓會記錄指標目標，指標按下期間不移動目標；鍵盤／程式焦點仍避讓。已重現並修復 pointerdown 在按鈕、捲動後 pointerup 落到表單而取消點擊的問題。教師／Qry 表格可鍵盤捲動並有提示，教師標題不折行、課名欄至少 160px、手機審核按鈕至少 44px 高。
 - 自訂資源版號 v1.4.9。三個官方原始檔不改；未向 upstream 推送。學校補件與保留假設獨立列於 SCHOOL_DATA_REQUEST.md；DOC_COMPARISON 已更新，實體裝置／Safari 與最終正式站逐字逐圖仍未完成驗收。
+
+### 手冊畫面與跨引擎驗收
+- 本次正文／24 張原始內嵌圖逐項核對已列 MANUAL_UI_AUDIT.md：含欄位、主要狀態、確認／取消操作及來源差異。Qry 列表「退選確認」已改為「退課確認」。資料缺項與最終正式版本仍列 SCHOOL_DATA_REQUEST。
+- `tests/verify-browser.js` 支援 `--browser=webkit`／`PLAYWRIGHT_BROWSER=webkit`，預設 chromium。20 組案例在雙引擎各跑；新增手冊表頭／登記確認切換、取消不異動、不同意不顯示確認、主要狀態原文及 iPhone 參數觸控直向／橫向流程。CI 使用引擎 matrix，失敗截圖按引擎分開。
+- 觸控截圖確認 cal／cdl 的階段容器內 col-4 未被原 RWD 覆蓋，新增 practice-application-fields 與 <=991.98px 欄寬覆蓋；測試要求科號與理由欄等寬，並實際觸控送出加簽與退課。
+- 查詢／任務帶入提示改為 practiceFillNotice 欄位旁文字，編輯科號或按送出後移除；不遮住行動裝置主要操作。其他 Toast 建立時同步頁尾高度，內容不攔截點擊，關閉鈕仍可操作。
+- 自訂資源升至 v1.4.10。三個受保護檔案不變；原始 Word、截圖、WebKit 本機依賴不提交。WebKit 是引擎測試，實體 iPhone 軟鍵盤、工具列收合與真機手勢仍需外部驗收。
 
 ### P2：封測 → 正式版同步與發布
 

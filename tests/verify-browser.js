@@ -4,7 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const http = require('node:http');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const { chromium, webkit, devices } = require('playwright');
+const engine = process.argv.find(arg => arg.startsWith('--browser='))?.slice(10) || process.env.PLAYWRIGHT_BROWSER || 'chromium';
+if (!['chromium', 'webkit'].includes(engine)) throw new Error('Unsupported browser: ' + engine);
 const ROOT = path.resolve(__dirname, '..');
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 const server = http.createServer(async (req, res) => {
@@ -20,15 +22,19 @@ let browser;
 async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
-  browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+  const executablePath = engine === 'chromium' ? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH : undefined;
+  browser = await ({chromium, webkit})[engine].launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   let passed = 0;
-  async function test(name, run) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  async function test(name, run, { dismissDialogs = false, ...options } = {}) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options });
     const errors = [];
+    const dialogs = [];
     context.on('page', page => {
       page.on('pageerror', e => errors.push(e.message));
-      page.on('dialog', dialog => dialog.accept());
+      page.on('dialog', dialog => {
+        dialogs.push({ type: dialog.type(), message: dialog.message() });
+        return dismissDialogs ? dialog.dismiss() : dialog.accept();
+      });
     });
     // Use the same vendor versions as the HTML, from pinned dev dependencies; tests need no CDN.
     await context.route('**/*', async route => {
@@ -44,14 +50,14 @@ async function main() {
       await route.fulfill({ path: asset, contentType: mime[path.extname(asset)] || 'application/octet-stream' });
     });
     try {
-      await run(context, origin);
+      await run(context, origin, dialogs);
       assert.deepEqual(errors, [], 'Browser runtime errors');
       console.log('  PASS  ' + name);
       passed++;
     } catch (error) {
       await fs.mkdir(path.join(ROOT, 'test-artifacts'), { recursive: true });
       for (const [i, page] of context.pages().entries()) {
-        await page.screenshot({ path: path.join(ROOT, 'test-artifacts', `failure-${passed}-${i}.png`) }).catch(() => {});
+        await page.screenshot({ path: path.join(ROOT, 'test-artifacts', `failure-${engine}-${passed}-${i}.png`) }).catch(() => {});
       }
       throw error;
     } finally { await context.close(); }
@@ -519,7 +525,102 @@ async function main() {
     }
   });
 
-  console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
+
+  await test('manual screenshots preserve registration and confirmation columns, and canceling confirmations changes nothing', async (context, base, dialogs) => {
+    const page=await context.newPage();await page.goto(base+'/Main/RegSub.html');await ready(page);
+    await page.evaluate(async()=>{
+      for (const [kind,code] of [['cal','206057001'],['cdl','101066001']]) {
+        const fd=new FormData();fd.set(kind+'AddTB',code);fd.set(kind+'AddReasonTB','手冊欄位核對');
+        await fetch('/RegCourseMVCD/Main/'+(kind==='cal'?'addCourseAddingList':'addCourseDeletingList'),{method:'POST',body:fd});
+      }
+    });
+    await page.reload();await ready(page);
+    const headers=async(kind)=>(await page.locator('#'+kind+'Div thead th').allTextContents()).map(x=>x.replace(/\s+/g,''));
+    for (const kind of ['cal','cdl']) {
+      await page.locator('#'+kind+'LoadBtn').click();await page.locator('#'+kind+'Div tbody tr').waitFor();
+      assert.deepEqual(await headers(kind),['序號','科目代號',kind==='cal'?'科目名稱上課時間':'科目名稱',kind==='cal'?'加簽理由':'退課理由','登記時間登記管道','備註','加退選異動','刪除']);
+      assert((await page.locator('#'+kind+'Div').innerText()).includes('手冊欄位核對'));
+      assert.equal(await page.locator('#'+kind+'Div input[name="'+kind+'DelCB"]').count(),1);
+    }
+    await page.evaluate(()=>{PracticeStore.setStage('review');PracticeStore.reviewAll('cal',true);PracticeStore.reviewAll('cdl',true);PracticeStore.setStage('confirm');});
+    await page.reload();await ready(page);
+    const before=await page.evaluate(()=>JSON.stringify(PracticeStore.get()));
+    for (const kind of ['cal','cdl']) {
+      await page.locator('#'+kind+'LoadBtn').click();await page.locator('#'+kind+'Div tbody tr').waitFor();
+      assert.deepEqual(await headers(kind),['序號','科目代號',kind==='cal'?'科目名稱上課時間':'科目名稱',kind==='cal'?'加簽理由':'退課理由','登記時間登記管道','備註','加退選異動','教師核定結果',kind==='cal'?'加簽確認':'退課確認']);
+      assert.equal(await page.locator('#'+kind+'Div input[type="checkbox"]').count(),0);
+      await page.locator('#'+kind+'Div').getByRole('link',{name:'確認',exact:true}).click();
+      await page.waitForFunction(()=>!document.getElementById('loadingModal').classList.contains('show'));
+      assert.equal(await page.evaluate(()=>JSON.stringify(PracticeStore.get())),before);
+    }
+    assert(dialogs.some(x=>x.message.includes('206057001')&&x.message.includes('您確定要加入這門課程嗎')));
+    assert(dialogs.some(x=>x.message.includes('101066001')&&x.message.includes('您確定要刪除這門課程嗎')));
+  },{dismissDialogs:true});
+
+  await test('manual confirmation status texts appear in the table and rejected courses never expose confirm actions', async (context, base) => {
+    const page=await context.newPage();await page.goto(base+'/Main/RegSub.html');await ready(page);
+    for (const [preset,text] of [
+      ['swap-retry','核定同意，待完成加簽：衝堂。退課成功後將自動重試。'],
+      ['credit-cap-retry','核定同意，待完成加簽：超過學分上限。退課成功後將自動重試。']
+    ]) {
+      await page.evaluate(p=>PracticeStore.loadPreset(p),preset);await page.reload();await ready(page);
+      await page.locator('#calLoadBtn').click();await page.locator('#calDiv tbody tr').waitFor();
+      assert((await page.locator('#calDiv').innerText()).includes(text));
+      assert.equal(await page.locator('#calDiv').getByRole('link',{name:'確認',exact:true}).count(),0);
+    }
+    for (const outcome of ['full','over','reject']) {
+      await page.evaluate(async outcome=>{
+        PracticeStore.reset();
+        const fd=new FormData();fd.set('calAddTB','002348001');fd.set('calAddReasonTB','狀態逐字核對');
+        await fetch('/RegCourseMVCD/Main/addCourseAddingList',{method:'POST',body:fd});
+        if(outcome==='over'){const state=PracticeStore.get();state.addDone=6;localStorage.setItem(SIMULATOR_CONFIG.storageKey,JSON.stringify(state));}
+        PracticeStore.setStage('review');PracticeStore.review('cal','002348001',outcome!=='reject');PracticeStore.setStage('confirm');
+      },outcome);
+      await page.reload();await ready(page);await page.locator('#calLoadBtn').click();await page.locator('#calDiv tbody tr').waitFor();
+      const cells=page.locator('#calDiv tbody tr').first().locator('td');
+      if(outcome==='reject') {assert.equal((await cells.nth(7).innerText()).trim(),'不同意。');assert.equal((await cells.nth(8).innerText()).trim(),'');}
+      else assert((await cells.nth(8).innerText()).includes(outcome==='full'?'核定同意，候補中：課程人數已額滿。':'加簽失敗，異動科目超過上限。'));
+      assert.equal(await page.locator('#calDiv').getByRole('link',{name:'確認',exact:true}).count(),0);
+    }
+  });
+
+  const {defaultBrowserType,...phone}=devices['iPhone 13'];
+  await test('touch portrait and landscape can read long bilingual settings, close the modal, and submit the add form', async(context,base)=>{
+    for (const viewport of [{width:390,height:844},{width:844,height:390}]) {
+      const page=await context.newPage();await page.setViewportSize(viewport);
+      await page.goto(base+'/Qry/index.html');await page.locator('#q').fill('002348001');
+      await page.getByRole('button',{name:'檢視選課設定',exact:true}).tap();
+      const modal=page.locator('#courseSettingModal');await modal.locator('.modal-dialog').waitFor();
+      const labels=await modal.locator('.cs-label').allTextContents();
+      for (const label of ['是否開放加簽','是否開放退課','加簽確認','退課確認','是否參加遞補']) assert(labels.some(x=>x.includes(label)),label);
+      assert((await modal.innerText()).includes('遞補順序依據核定時間'));
+      assert((await modal.innerText()).includes('Waitlist priority is determined by the time of approval'));
+      const last=modal.locator('.cs-label').last();await last.scrollIntoViewIfNeeded();
+      const box=await last.boundingBox();assert(box.y>=0&&box.y<viewport.height,'Last setting cannot be reached');
+      assert(!(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
+      await modal.locator('.btn-close').tap();await modal.waitFor({state:'hidden'});
+      await page.goto(base+'/Main/RegSub.html');await ready(page);await page.evaluate(()=>PracticeStore.reset());
+      await page.goto(base+'/Main/RegSub.html?fillCal=206057001');
+      await page.waitForFunction(()=>document.getElementById('calAddTB').value==='206057001');
+      assert((await page.locator('#calAddTB').boundingBox()).width >= (await page.locator('#calAddReasonTB').boundingBox()).width*0.9,'Course input remains a narrow Bootstrap column');
+      assert((await page.locator('#practiceFillNotice').innerText()).includes('206057001'));
+      await page.locator('#calAddReasonTB').tap();await page.locator('#calAddReasonTB').fill('觸控與橫向版面驗收');
+      await page.locator('#calAddBtn').tap();await page.waitForFunction(()=>PracticeStore.get().cal.length===1);
+      assert.equal(await page.evaluate(()=>PracticeStore.get().cal[0].reason),'觸控與橫向版面驗收');
+      await page.locator('#calDiv tbody tr').waitFor();
+      assert.equal(await page.locator('#practiceFillNotice').count(),0);
+      await page.locator('#cdlLoadBtn').tap();
+      assert((await page.locator('#cdlAddTB').boundingBox()).width >= (await page.locator('#cdlAddReasonTB').boundingBox()).width*0.9,'Drop input remains a narrow Bootstrap column');
+      await page.locator('#cdlAddTB').fill('101066001');await page.locator('#cdlAddReasonTB').fill('觸控退課申請驗收');
+      await page.locator('#cdlAddBtn').tap();await page.waitForFunction(()=>PracticeStore.get().cdl.length===1);
+      await page.locator('#cdlDiv tbody tr').waitFor();
+      assert(!(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
+      if(process.env.PLAYWRIGHT_SCREENSHOT_DIR){await fs.mkdir(process.env.PLAYWRIGHT_SCREENSHOT_DIR,{recursive:true});await page.screenshot({scale:'css',path:path.join(process.env.PLAYWRIGHT_SCREENSHOT_DIR,engine+'-touch-'+viewport.width+'.png')});}
+      await page.close();
+    }
+  },phone);
+
+  console.log(`\n=== ALL ${passed} ${engine.toUpperCase()} BROWSER TESTS PASSED ===`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (browser) await browser.close();

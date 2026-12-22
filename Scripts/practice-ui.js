@@ -875,7 +875,18 @@
       tb.focus();
     }
     const targetName = kind === 'csl' ? '登記' : kind === 'cal' ? '加簽' : '退課';
-    showToast(`已填入 ${code}`, `${kind === 'cal' && !reason ? '請填寫理由，' : ''}請點擊「加入我的${targetName}清單」。`, 'info');
+    // 帶入提示留在欄位旁，避免浮動提示蓋住手機的送出按鈕。
+    document.getElementById('practiceFillNotice')?.remove();
+    if (tb && tb.parentElement) {
+      const notice = document.createElement('p');
+      notice.id = 'practiceFillNotice';
+      notice.setAttribute('role', 'status');
+      notice.textContent = `已帶入 ${code}。${kind === 'cal' && !reason ? '請填寫理由後送出。' : `請按「加入我的${targetName}清單」。`}`;
+      tb.parentElement.appendChild(notice);
+      const clear = () => notice.remove();
+      tb.addEventListener('input', clear, { once: true });
+      document.getElementById(kind + 'AddBtn')?.addEventListener('click', clear, { once: true });
+    }
     return Boolean(tb);
   }
 
@@ -1033,6 +1044,7 @@
       c.id = 'practiceToastContainer';
       c.className = 'toast-container';
       document.body.appendChild(c);
+      syncFooterOffset();
     }
     return c;
   }

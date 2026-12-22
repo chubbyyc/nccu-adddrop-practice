@@ -12,7 +12,7 @@ PR #4 已合併，GitHub Pages 已於 2026-12-22 成功部署初版 v1.4（`d1f6
 
 - [ ] 合併本次修正的 Fork PR 至 **chubbyyc/nccu-adddrop-practice 的 main**（PR #4 初次發布已完成）。
 - [ ] 等待 main 的 verify、browser 與 Pages 建置成功；比對部署 commit 與合併 commit，不能只看先前成功的建置。
-- [ ] 在 Pages 開啟 `Home/Index.html`、`Main/RegSub.html`、`Teacher/index.html`、`Qry/index.html`，確認自訂資源載入 `?v=1.4.9`，版本說明顯示 v1.4。
+- [ ] 在 Pages 開啟 `Home/Index.html`、`Main/RegSub.html`、`Teacher/index.html`、`Qry/index.html`，確認自訂資源載入 `?v=1.4.10`，版本說明顯示 v1.4。
 - [ ] 使用隔離瀏覽器或新的練習狀態走一遍：查詢帶入 → 加簽／退課 → 教師審核 → 學生確認 → 點擊「確認我的選課結果」確認門數／學分；另驗證批次匯入 → 拖曳排序 → 儲存 → 分發。
 - [ ] 用既有瀏覽器狀態確認升級後可讀取清單；舊版已完成退課若無完整撤銷資料，應顯示需重新演練的提示，不能猜測還原。
 
@@ -57,3 +57,7 @@ uv run --with openpyxl python tools/build_courses.py 新的測試資料.xlsx .lo
 - [ ] 核定且符合條件者保留候補入隊時間；衝堂／學分排除後入隊，釋出一席只服務隊首。
 - [ ] 十二格換課、48 次分支情境及候補／名額還原測試通過；正式未定規則仍列於 SCHOOL_DATA_REQUEST。
 - [ ] 手機展開頁尾後，批次匯入實際點擊能送出；教師審核可橫向捲動至按鈕，標題不因折行撐高。
+
+- [ ] Chromium／WebKit 各 20 組通過，含觸控直向／橫向；引擎失敗截圖分開上傳。
+- [ ] 加簽／退課手機科號與理由欄等寬；帶入提示不遮擋送出，送出後移除。
+- [ ] 手冊欄位與提示差異記錄於 MANUAL_UI_AUDIT；實體 Safari 仍獨立標示待驗收。
