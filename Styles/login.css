@@ -1,33 +1,69 @@
-/* 正式系統的 login.css 抓不到，依截圖重建 */
-body {
-    background: #F2F2F2;
-    margin-bottom: 3em;
+/* 登入頁：依原頁面結構保留校名、相關系統與登入區，避免固定欄寬互擠。 */
+.practice-login-page { background: #f2f2f2; }
+.practice-login-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  grid-template-areas: "heading panel" "information panel";
+  grid-template-rows: max-content 1fr;
+  align-items: start;
+  column-gap: clamp(1.5rem, 4vw, 3rem);
+  row-gap: 1.5rem;
+  width: min(1200px, calc(100% - 3rem));
+  margin: 2rem auto;
 }
-
-.wrapper {
-    margin-top: 60px;
-    gap: 2rem;
+.practice-login-heading { grid-area: heading; min-width: 0; padding-top: 0.5rem; }
+.practice-login-heading h1 { font-size: clamp(1.5rem, 2.1vw, 1.875rem); font-weight: 600; line-height: 1.4; margin: 0 0 0.75rem; }
+.practice-login-heading h1 span { white-space: nowrap; }
+.practice-login-languages { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; font-size: 0.875rem; }
+.practice-login-languages a { padding-block: 0.25rem; }
+.practice-login-information { grid-area: information; align-self: start; min-width: 0; font-size: 0.9375rem; }
+.practice-login-information h2 { font-size: 1rem; font-weight: 600; margin: 0 0 0.75rem; }
+#SCS_info_box ul { padding-left: 1.25rem; margin: 0; line-height: 1.75; }
+#SCS_info_box li { margin-bottom: 0.6rem; overflow-wrap: anywhere; }
+.practice-school-password { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #d9e0e3; font-size: 0.875rem; }
+.practice-school-password summary { cursor: pointer; margin-bottom: 0.75rem; color: #344b55; }
+.practice-school-password .fw-bold { font-weight: 500 !important; }
+.practice-login-panel {
+  grid-area: panel;
+  min-width: 0;
+  background: #197b96;
+  color: #fff;
+  padding: 1.5rem;
+  border-radius: 4px;
 }
-
-#SCS_info_box ul {
-    line-height: 2em;
+.practice-login-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.25rem; font-size: 0.9375rem; margin-bottom: 1.5rem; }
+.practice-login-panel a:not(.btn) { color: #fff !important; }
+.practice-login-panel h2 { margin: 0 0 1rem; font-size: 1.125rem; font-weight: 600; line-height: 1.5; text-align: center; }
+.practice-login-panel .practice-login-warning { padding: 0.7rem 0.8rem; font-size: 0.875rem; line-height: 1.65; border-radius: 3px; margin-bottom: 1.25rem; }
+.practice-login-warning p { margin: 0.2rem 0 0; }
+.practice-login-fields { display: grid; gap: 1rem; }
+.practice-login-fields label { display: block; margin-bottom: 0.35rem; font-size: 0.9375rem; }
+.practice-email-field { display: flex; align-items: center; gap: 0.5rem; }
+.practice-email-field input { min-width: 0; flex: 1; }
+.practice-email-field span { white-space: nowrap; font-size: 0.875rem; }
+.practice-login-fields .form-control { min-height: 44px; font-size: 1rem; border-radius: 3px; }
+.practice-login-fields #loginBtn { min-height: 44px; width: 100%; margin-top: 0.25rem; border-radius: 3px; font-weight: 500; }
+.practice-login-query { display: block; text-align: center; margin-top: 1rem; font-size: 0.875rem; }
+.practice-original-login-note { border-top: 1px solid #75aebe; margin-top: 1.25rem; padding-top: 0.75rem; font-size: 0.8125rem; line-height: 1.6; }
+.practice-original-login-note summary { cursor: pointer; }
+.practice-original-login-note p { margin: 0.6rem 0 0; }
+.practice-login-page > .footer { position: static; width: 100%; padding: 1rem; text-align: center; font-size: 0.75rem; line-height: 1.65; color: #596970; }
+@media (max-width: 1099.98px) {
+  .practice-login-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "panel" "information";
+    width: min(600px, calc(100% - 2rem));
+    grid-template-rows: auto auto auto;
+    gap: 1.25rem;
+    margin-block: 1.25rem;
+  }
+  .practice-login-heading { padding: 0; }
+  .practice-login-heading h1 { margin-bottom: 0.5rem; }
 }
-
-.bg-login {
-    background: #1f83a0;
-    color: #fff;
-    min-height: 700px;
-    padding: 30px 24px;
+@media (max-width: 479.98px) {
+  .practice-login-layout { width: calc(100% - 1.5rem); margin-top: 1rem; }
+  .practice-login-heading h1 { font-size: 1.5rem; }
+  .practice-login-panel { padding: 1rem; }
+  .practice-login-links { gap: 0.5rem 1rem; margin-bottom: 1rem; }
+  .practice-login-panel h2 { font-size: 1rem; }
 }
-
-.footer {
-    width: 100%;
-    position: fixed;
-    bottom: 0;
-    padding: 10px;
-    background: #F2F2F2;
-    color: #3A3226;
-    font-size: 0.9em;
-}
-.practice-bar { font-size: .85em; color: #6c757d; }
-.bg-login h5 { font-size: 1.15rem; }

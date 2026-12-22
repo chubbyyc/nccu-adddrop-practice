@@ -122,7 +122,7 @@ async function main() {
       for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
         new vm.Script(match[1], { filename: file });
       }
-      const assets = [...html.matchAll(/(?:src|href)="([^"?]+(?:practice\.css|simulator-config\.js|mock-server\.js|practice-ui\.js|data\/data\.js))([^" ]*)"/g)];
+      const assets = [...html.matchAll(/(?:src|href)="([^"?]+(?:practice\.css|login\.css|simulator-config\.js|mock-server\.js|practice-ui\.js|data\/data\.js))([^" ]*)"/g)];
       assert(assets.length >= 3, 'Missing custom assets in ' + file);
       for (const asset of assets) {
         assert(/^\?v=\d+\.\d+(?:\.\d+)?$/.test(asset[2]), 'Missing cache version: ' + asset[1]);
