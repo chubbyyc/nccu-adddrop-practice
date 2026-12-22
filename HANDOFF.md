@@ -61,7 +61,7 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 - `csView`／`cslView` 提供 `practiceSnapshot` 隱藏欄位；`saveCoursesSelected`／`saveCsl` 在修改任何資料前檢查清單內容、階段與學制。缺少或過期快照會回傳 `messages.STALE_LIST`，不修改狀態。測試或外部工具直接呼叫這兩個路由時，需先取得最新部分畫面的快照。
 - 學生端透過 storage／focus／pageshow 偵測外部分頁更新並顯示重新載入提示，不自動清除草稿。同頁更新不觸發外部更新提示。
 - 核心 Node 測試共 28 項，新增 HTML 內嵌語法與四頁快取版本一致性檢查、過期退選及排序回歸。
-- `tests/verify-browser.js` 提供 3 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job，失敗截圖會上傳 artifact。
+- `tests/verify-browser.js` 提供 3 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job（固定 Ubuntu 24.04，與 Playwright 1.58.2 支援範圍一致），失敗截圖會上傳 artifact。
 - 開發依賴與鎖檔為 `package.json`／`package-lock.json`；執行 `npm ci`、`npx playwright install chromium`、`npm run test:browser`。核心 `node tests/verify-simulator.js` 仍為零依賴。
 
 ### P2：封測 → 正式版同步與上游 PR
