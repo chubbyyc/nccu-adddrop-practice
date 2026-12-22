@@ -308,34 +308,25 @@
 
   function injectBanner() {
     if (document.getElementById('practiceVersionBanner')) return;
-    const collapsed = sessionStorage.getItem(BANNER_KEY) === '1';
+    const collapsed = sessionStorage.getItem(BANNER_KEY) !== '0';
     const meta = CFG.meta || {};
     const banner = document.createElement('div');
     banner.id = 'practiceVersionBanner';
     if (collapsed) banner.classList.add('is-collapsed');
 
     const guideBtn = isRegSubPage()
-      ? `<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas" data-bs-target="#practiceGuideDrawer" id="openPracticeGuideBtn">
-           <i class="fa-solid fa-compass me-1"></i>練習引導 &amp; 衝堂對照表
-           <span class="badge bg-light text-primary ms-1" id="practiceMissionBadge">0/${MISSIONS.length}</span>
-         </button>`
+      ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="offcanvas" data-bs-target="#practiceGuideDrawer" id="openPracticeGuideBtn" aria-label="開啟練習說明與衝堂對照表">練習說明</button>`
       : '';
 
     banner.innerHTML = `
       <div class="practice-banner-inner">
-        <span class="practice-badge-unofficial">
-          <i class="fa-solid fa-triangle-exclamation"></i>${esc(meta.bannerTag || '封測參考版・非官方系統')}
-        </span>
-        <span class="practice-banner-text">${esc(meta.bannerText || '本網站依據封測版製作，最終畫面與規則請以正式系統為準。')}</span>
+        <strong class="practice-badge-unofficial">${esc(meta.bannerTag || '封測參考版・非官方系統')}</strong>
         <div class="practice-banner-actions">
           ${guideBtn}
-          <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#practiceSpecModal">
-            <i class="fa-solid fa-circle-info me-1"></i>版本差異說明
-          </button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="togglePracticeBannerBtn">
-            ${collapsed ? '展開聲明' : '收合'}
-          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#practiceSpecModal">版本與依據</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="togglePracticeBannerBtn" aria-expanded="${!collapsed}" aria-controls="practiceBannerDescription">${collapsed ? '網站聲明' : '收合聲明'}</button>
         </div>
+        <div class="practice-banner-text" id="practiceBannerDescription">${esc(meta.bannerText || '本網站依據封測版製作，最終畫面與規則請以正式系統為準。')}</div>
       </div>`;
     document.body.prepend(banner);
     syncBannerOffset();
@@ -346,7 +337,8 @@
 
     document.getElementById('togglePracticeBannerBtn').addEventListener('click', function () {
       const isNowCollapsed = banner.classList.toggle('is-collapsed');
-      this.textContent = isNowCollapsed ? '展開聲明' : '收合';
+      this.textContent = isNowCollapsed ? '網站聲明' : '收合聲明';
+      this.setAttribute('aria-expanded', String(!isNowCollapsed));
       sessionStorage.setItem(BANNER_KEY, isNowCollapsed ? '1' : '0');
       syncBannerOffset();
       if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(syncBannerOffset);
@@ -597,7 +589,7 @@
     },
     {
       id: 'double-loss-trap',
-      title: '3. ⚠ 高風險「兩頭空」陷阱演練',
+      title: '3.「兩頭空」風險',
       tag: '階段 2 教師審核',
       trap: true,
       desc: '已申請退課「206050002 行政學（核定即退課）」與加簽衝堂的「301040001 國際經貿法（學生確認）」。',
@@ -614,7 +606,7 @@
     },
     {
       id: 'overlap-swap-ready',
-      title: '5. 雙系統併行換班（一鍵就緒）',
+      title: '5. 雙系統併行換班',
       tag: '階段 0 雙系統併行',
       trap: false,
       desc: '已取消舊班 101067021 保留勾選，並同時將新班 101067011 加入登記／加簽清單、舊班加入退課清單。',
@@ -640,7 +632,7 @@
       </div>`).join('');
     return `
       <div class="alert alert-warning small py-2 mb-3">
-        <strong>注意：</strong>載入情境包會重置目前的練習資料（僅影響瀏覽器本機 <code>localStorage</code>），方便你 1 秒重現關鍵規則與邊界狀況。
+        <strong>注意：</strong>載入情境包會重置目前的練習資料（僅影響瀏覽器本機 <code>localStorage</code>），載入後可從指定步驟開始練習。
       </div>
       ${cards}`;
   }
@@ -763,7 +755,7 @@
         <div class="offcanvas-header bg-light border-bottom">
           <div>
             <h5 class="offcanvas-title fw-bold mb-0" id="practiceGuideDrawerLabel">
-              <i class="fa-solid fa-compass text-primary me-2"></i>練習引導 &amp; 規則對照表
+              練習說明
             </h5>
             <div class="small text-muted" id="practiceDrawerSummary">載入中...</div>
           </div>
@@ -772,10 +764,10 @@
         <div class="offcanvas-body">
           <ul class="nav nav-tabs mb-3" role="tablist">
             <li class="nav-item" role="presentation">
-              <button class="nav-link active" id="pg-missions-tab" data-bs-toggle="tab" data-bs-target="#pg-missions-pane" type="button" role="tab">互動練習任務</button>
+              <button class="nav-link active" id="pg-missions-tab" data-bs-toggle="tab" data-bs-target="#pg-missions-pane" type="button" role="tab">操作練習</button>
             </li>
             <li class="nav-item" role="presentation">
-              <button class="nav-link" id="pg-presets-tab" data-bs-toggle="tab" data-bs-target="#pg-presets-pane" type="button" role="tab">一鍵情境包</button>
+              <button class="nav-link" id="pg-presets-tab" data-bs-toggle="tab" data-bs-target="#pg-presets-pane" type="button" role="tab">情境練習</button>
             </li>
             <li class="nav-item" role="presentation">
               <button class="nav-link" id="pg-matrix-tab" data-bs-toggle="tab" data-bs-target="#pg-matrix-pane" type="button" role="tab">衝堂 4×3 對照表</button>
@@ -787,7 +779,7 @@
               <button class="nav-link" id="pg-schedule-tab" data-bs-toggle="tab" data-bs-target="#pg-schedule-pane" type="button" role="tab" aria-controls="pg-schedule-pane" aria-selected="false">我的課表</button>
             </li>
             <li class="nav-item" role="presentation">
-              <button class="nav-link" id="pg-quiz-tab" data-bs-toggle="tab" data-bs-target="#pg-quiz-pane" type="button" role="tab" aria-controls="pg-quiz-pane" aria-selected="false">2 分鐘小測驗</button>
+              <button class="nav-link" id="pg-quiz-tab" data-bs-toggle="tab" data-bs-target="#pg-quiz-pane" type="button" role="tab" aria-controls="pg-quiz-pane" aria-selected="false">規則小測驗</button>
             </li>
           </ul>
           <div class="tab-content">
@@ -924,8 +916,40 @@
       container.querySelectorAll('#cslTable th:first-child, #cslTable td:first-child').forEach(cell => cell.style.removeProperty('display'));
       const saveButton = document.getElementById('cslSeqSaveBtn');
       const dragging = saveButton && !saveButton.classList.contains('d-none');
-      container.querySelectorAll('#cslSortable tr').forEach(row => { row.draggable = Boolean(dragging); });
+      const rows = [...container.querySelectorAll('#cslSortable tr')];
+      rows.forEach((row, index) => {
+        row.draggable = Boolean(dragging);
+        let actions = row.querySelector('.practice-order-actions');
+        if (!dragging) { if (actions) actions.remove(); return; }
+        if (!actions) {
+          actions = document.createElement('div');
+          actions.className = 'practice-order-actions';
+          const code = row.cells[1].textContent.trim();
+          ['up', 'down'].forEach(direction => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-sm btn-outline-secondary';
+            button.dataset.orderMove = direction;
+            button.textContent = direction === 'up' ? '上移' : '下移';
+            button.setAttribute('aria-label', `將 ${code} ${direction === 'up' ? '上移' : '下移'}一位`);
+            actions.appendChild(button);
+          });
+          row.cells[row.cells.length - 1].appendChild(actions);
+        }
+        actions.querySelector('[data-order-move="up"]').disabled = index === 0;
+        actions.querySelector('[data-order-move="down"]').disabled = index === rows.length - 1;
+      });
     };
+    container.addEventListener('click', e => {
+      const button = e.target.closest('[data-order-move]');
+      if (!button) return;
+      const row = button.closest('tr');
+      const other = button.dataset.orderMove === 'up' ? row.previousElementSibling : row.nextElementSibling;
+      if (!other) return;
+      if (button.dataset.orderMove === 'up') row.parentNode.insertBefore(row, other);
+      else row.parentNode.insertBefore(other, row);
+      container.querySelectorAll('#cslSortable tr').forEach((item, index) => { item.cells[0].textContent = index + 1; });
+    });
     if (typeof MutationObserver !== 'undefined') new MutationObserver(apply).observe(container, { childList: true, subtree: true });
     apply();
   }
@@ -966,6 +990,10 @@
     if (!window.PracticeStore) return;
     const S = window.PracticeStore.get();
     const credits = window.PracticeStore.totalCredits();
+    const registerCount = document.getElementById('cslTotalCnt');
+    const waitingCount = document.getElementById('wlTotalCnt');
+    if (registerCount) registerCount.textContent = S.csl.length;
+    if (waitingCount) waitingCount.textContent = S.wl.length;
     const rules = CFG.rules || {};
     const cMax = rules.creditMax ?? 25;
     const cMin = rules.creditMin ?? 12;
@@ -976,13 +1004,14 @@
     const strip = document.getElementById('practiceLiveStatus');
     if (strip) {
       const lowCls = credits < cMin ? 'text-danger fw-bold' : '';
+      const shortStage = { overlap: '併行', register: '登記', review: '教師審核', confirm: '學生確認' }[S.stage] || stageLabel;
       strip.innerHTML =
-        `<span class="badge bg-dark-subtle text-dark">階段：${esc(stageLabel)}</span>` +
-        `<span class="badge bg-dark">${esc(stu.label || (S.level === 'grad' ? '碩博班' : '學士班'))}</span>` +
-        `<span class="badge ${credits < cMin ? 'bg-danger' : 'bg-secondary'}">目前學分：${credits} / ${cMax}（下限 ${cMin}）</span>` +
-        `<span class="badge bg-primary">已加簽：${S.addDone} / ${addLimit} 門</span>` +
-        `<span class="badge bg-info text-dark">已退課：${S.dropDone} 門</span>` +
-        (lowCls ? `<span class="${lowCls}">低於學分下限！</span>` : '');
+        `<span class="practice-current-stage">階段：${esc(shortStage)}</span>` +
+        `<span>${esc(stu.label || (S.level === 'grad' ? '碩博班' : '學士班'))}</span>` +
+        `<span class="${lowCls}">學分 <strong>${credits}</strong> / ${cMax}（下限 ${cMin}）</span>` +
+        `<span>已加簽 ${S.addDone} / ${addLimit} 門</span>` +
+        `<span>已退課 ${S.dropDone} 門</span>` +
+        (lowCls ? `<span class="${lowCls}">低於學分下限</span>` : '');
     }
 
     if (isRegSubPage()) {
@@ -1052,17 +1081,26 @@
     const saved = sessionStorage.getItem(FOOTER_KEY);
     const shouldCollapse = saved === '1' || (saved === null && window.innerWidth < 768);
     footer.classList.toggle('is-footer-collapsed', shouldCollapse);
-    btn.textContent = shouldCollapse ? '展開控制列' : '收合控制列';
+    btn.textContent = shouldCollapse ? '練習設定' : '收合設定';
     btn.setAttribute('aria-expanded', shouldCollapse ? 'false' : 'true');
     syncFooterOffset();
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => syncFooterOffset()).observe(footer);
     }
     window.addEventListener('resize', syncFooterOffset);
+    document.addEventListener('focusin', e => {
+      if (!e.target.matches('input, select, textarea, button, a[href]') || !e.target.closest('#practiceMainContent')) return;
+      const rect = e.target.getBoundingClientRect();
+      const nav = document.getElementById('mainNav');
+      const top = nav ? nav.getBoundingClientRect().bottom : 0;
+      if (rect.bottom > footer.getBoundingClientRect().top - 8 || rect.top < top + 8) {
+        e.target.scrollIntoView({ block: 'center', behavior: 'auto' });
+      }
+    });
     btn.addEventListener('click', function () {
       const collapsed = footer.classList.toggle('is-footer-collapsed');
       sessionStorage.setItem(FOOTER_KEY, collapsed ? '1' : '0');
-      this.textContent = collapsed ? '展開控制列' : '收合控制列';
+      this.textContent = collapsed ? '練習設定' : '收合設定';
       this.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
       syncFooterOffset();
       if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(syncFooterOffset);
@@ -1089,7 +1127,7 @@
         const info = window.PracticeStore && window.PracticeStore.course(c);
         return info ? `${c} ${info.name}` : c;
       }).join('、');
-      showToast('核定即加簽已自動重試成功！', `衝堂／學分限制排除後，系統已自動加入選課清單：${names}。請至「加簽清單」查看最新狀態。`, 'success');
+      showToast('加簽已完成', `限制解除後已加選：${names}。可至加簽清單查看。`, 'success');
     });
   });
 

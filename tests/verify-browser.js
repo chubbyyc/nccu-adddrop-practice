@@ -203,14 +203,23 @@ async function main() {
     await page.reload();
     await ready(page);
     await page.locator('#cslLoadBtn').click();
+    await page.locator('#practiceCslBatchBlock summary').click();
     await page.locator('#cslAddBatchTB').fill('032002011 032002031');
     await page.locator('#cslAddBatchBtn').click();
     await page.waitForFunction(() => PracticeStore.get().csl.length === 2);
+    assert.equal(await page.locator('#cslTotalCnt').innerText(), '2');
     await page.locator('#confirmMsgModal .btn-close').click();
     await page.locator('#cslTable').waitFor();
     await page.locator('#cslSeqEditBtn').click();
     await page.waitForFunction(() => [...document.querySelectorAll('#cslSortable tr')].every(row => row.draggable));
-    await page.locator('#cslSortable tr').nth(1).dragTo(page.locator('#cslSortable tr').nth(0));
+    await page.locator('#cslTable').evaluate(table => table.scrollIntoView({block:'center'}));
+    const source = await page.locator('#cslSortable tr').nth(1).locator('td').first().boundingBox();
+    const target = await page.locator('#cslSortable tr').nth(0).locator('td').first().boundingBox();
+    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(source.x + source.width / 2 + 8, source.y + source.height / 2, {steps:3});
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {steps:12});
+    await page.mouse.up();
     assert((await page.locator('#cslSortable tr').first().innerText()).includes('032002031'));
     await page.locator('#cslSeqSaveBtn').click();
     await page.waitForFunction(() => PracticeStore.get().csl[0].code === '032002031');
@@ -326,6 +335,77 @@ async function main() {
     await teacher.waitForFunction(() => document.getElementById('practiceToastContainer').innerText.includes('舊版紀錄'));
     assert.equal(await teacher.evaluate(() => PracticeStore.get().selected.length), 5);
     assert.equal(await teacher.evaluate(() => PracticeStore.get().dropDone), 1);
+  });
+
+  await test('main layout fits phone, tablet, sidebar-width desktop, and wide desktop', async (context, base) => {
+    for (const width of [320, 390, 768, 1024, 1280, 1600]) {
+      const page = await context.newPage();
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(base + '/Main/RegSub.html'); await ready(page);
+      await page.waitForSelector('#csTable tbody tr');
+      const layout = await page.evaluate(() => {
+        const footer = document.getElementById('practiceFooter');
+        return {
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          footerHeight: footer.getBoundingClientRect().height,
+          firstRowTop: document.querySelector('#csTable tbody tr').getBoundingClientRect().top,
+          footerTop: footer.getBoundingClientRect().top,
+          collapsed: footer.classList.contains('is-footer-collapsed'),
+        };
+      });
+      assert(!layout.overflow, 'Page overflow at ' + width);
+      assert.equal(layout.collapsed, width < 768);
+      assert(layout.footerHeight < 160, 'Footer dominates viewport at ' + width);
+      assert(layout.firstRowTop < layout.footerTop - 30, 'List starts behind footer at ' + width);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForFunction(() => document.querySelector('#csTable tbody tr:last-child').getBoundingClientRect().bottom < document.getElementById('practiceFooter').getBoundingClientRect().top);
+      if (width < 1200) {
+        await page.locator('#mainNav .navbar-toggler').click();
+        await page.locator('#navbarNav.show').waitFor();
+        assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'Expanded navigation overflow at ' + width);
+        await page.locator('#mainNav .navbar-toggler').click();
+      }
+      if (width < 768) {
+        await page.locator('#togglePracticeFooterBtn').click();
+        assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+        assert((await page.locator('#practiceFooter').boundingBox()).height < 450);
+      }
+      await page.close();
+    }
+  });
+
+  await test('query, teacher, and login pages fit mobile; statement remains accessible', async (context, base) => {
+    for (const route of ['Home/Index.html', 'Teacher/index.html', 'Qry/index.html']) {
+      const page = await context.newPage(); await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(base + '/' + route);
+      assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), route);
+      await page.locator('#togglePracticeBannerBtn').click();
+      assert.equal(await page.locator('#togglePracticeBannerBtn').getAttribute('aria-expanded'), 'true');
+      assert(await page.locator('#practiceBannerDescription').isVisible());
+      assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), route + ' expanded');
+      await page.close();
+    }
+  });
+
+  await test('mobile preference ordering also works with explicit move controls', async (context, base) => {
+    const page = await context.newPage(); await page.setViewportSize({width:390,height:844});
+    await page.goto(base + '/Main/RegSub.html');
+    await page.evaluate(async () => {
+      PracticeStore.setStage('overlap');
+      const fd = new FormData(); fd.set('cslAddBatchTB', '032002011 032002031');
+      await fetch('/RegCourseMVCD/Main/addBatchCourseSelectingList', {method:'POST',body:fd});
+    });
+    await page.reload(); await ready(page);
+    await page.locator('#cslLoadBtn').click(); await page.locator('#cslTable').waitFor();
+    await page.locator('#cslSeqEditBtn').click();
+    const up = page.locator('#cslSortable tr').nth(1).locator('[data-order-move="up"]');
+    await up.focus();
+    assert((await up.boundingBox()).y + (await up.boundingBox()).height < (await page.locator('#practiceFooter').boundingBox()).y);
+    await up.press('Enter');
+    assert((await page.locator('#cslSortable tr').first().innerText()).includes('032002031'));
+    await page.locator('#cslSeqSaveBtn').click();
+    await page.waitForFunction(() => PracticeStore.get().csl[0].code === '032002031');
+    assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   });
 
   console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
