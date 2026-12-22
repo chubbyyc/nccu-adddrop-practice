@@ -10,7 +10,7 @@
 - **目前版本**：`v1.4（封測參考版・完整互動演練）`
   - 已合併 PR #1、PR #2、PR #3、PR #4（全部在 `chubbyyc/nccu-adddrop-practice`）
   - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 PR #4 已合併，main 的 verify／browser 通過；後續修正結果請見對應 Fork PR
-  - 自動化驗證套件（`tests/verify-simulator.js`）：`36 / 36 PASS`（另有 12 組瀏覽器測試）（本機）
+  - 自動化驗證套件（`tests/verify-simulator.js`）：`36 / 36 PASS`（另有 14 組瀏覽器測試）（本機）
 
 ## 2. 不可違反的邊界與慣例
 1. **官方原始檔案維持 0 diff**：**絕對不要修改**以下三個檔案（維持與 `upstream/main` 完全一致）：
@@ -31,8 +31,8 @@
 | `Scripts/mock-server.js` | 攔截 `/RegCourseMVCD/Main/*` 的 `fetch` 請求；實作 `localStorage` 狀態、四階段流程、併行遞補分發、自動重試、教師審核／預覽／撤銷重審、5 組一鍵情境包、課表衝堂預覽、`auditCoursesSelected` |
 | `Scripts/practice-ui.js` | 全站非官方聲明橫幅、`版本差異說明` 彈窗、`練習引導 & 衝堂對照表` 抽屜（含 `一鍵情境包`、`我的課表`、6 題小測驗、9 任務、4×3 對照表、三階段時程）、頁尾收合與 `ResizeObserver` 留白同步 |
 | `Styles/practice.css` | 練習版附加樣式（橫幅、對照表、課表衝堂覆蓋層、情境包卡片、頁尾收合） |
-| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.7`） |
-| `Home/Index.html` | 登入頁（非官方警告框＋`?v=1.4.7`） |
+| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.8`） |
+| `Home/Index.html` | 登入頁（響應式登入表單＋`?v=1.4.8`） |
 | `Teacher/index.html` | 教師審核示意頁（批次同意／不同意、核定預覽、`撤銷重審`、1280px 無水平裁切） |
 | `Qry/index.html` | 課程查詢頁（`⋯` 雙語選課設定彈窗、示範課篩選、`與課表衝堂` 紅標與 `不與課表衝堂` 篩選） |
 | `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（36 項測試） |
@@ -61,7 +61,7 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 - `csView`／`cslView`／`wlView` 提供 `practiceSnapshot` 隱藏欄位；`saveCoursesSelected`／`saveCsl`／`saveWl` 在修改任何資料前檢查清單內容、階段與學制。缺少或過期快照會回傳 `messages.STALE_LIST`，不修改狀態。測試或外部工具直接呼叫這三個路由時，需先取得最新部分畫面的快照。
 - 學生端透過 storage／focus／pageshow 偵測外部分頁更新並顯示重新載入提示，不自動清除草稿。同頁更新不觸發外部更新提示。
 - 核心 Node 測試共 36 項，新增 HTML 內嵌語法與四頁快取版本一致性檢查、過期退選及排序回歸。
-- `tests/verify-browser.js` 提供 12 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job（固定 Ubuntu 24.04，與 Playwright 1.58.2 支援範圍一致），失敗截圖會上傳 artifact。
+- `tests/verify-browser.js` 提供 14 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job（固定 Ubuntu 24.04，與 Playwright 1.58.2 支援範圍一致），失敗截圖會上傳 artifact。
 - 開發依賴與鎖檔為 `package.json`／`package-lock.json`；執行 `npm ci`、`npx playwright install chromium`、`npm run test:browser`。核心 `node tests/verify-simulator.js` 仍為零依賴。
 
 ### 撤銷重審與階段邊界：已完成
@@ -96,6 +96,12 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 - 拖曳開始會指定來源列與 dataTransfer；焦點避讓限定真正的表單控制項，不處理分頁容器，避免拖曳中跳動。登記／遞補總筆數在本機狀態更新時同步，避免匯入後仍顯示舊值。
 - 自訂 CSS/JS 快取版本更新至 v1.4.7。畫面用語由「練習引導」精簡為「練習說明」、情境包分頁為「情境練習」；API、任務與 preset ID 不變。
 - 使用者已確認本次可先依交接紀錄整理 doc 差異。詳見 DOC_COMPARISON.md；沒有取得 12/16 v1 原始 Word，不能宣稱已重新逐頁審核。
+
+### 登入頁 RWD 補驗證
+- 原登入兩欄總寬加上 gap 超出容器，標題與語言連結互擠，面板固定高度也使主要操作位置過低。改成 Grid，1100px 以下改為校名→登入→其他系統；移除固定最小高度，保留原校方連結與說明。
+- 新生密碼及原頁瀏覽器限制改為可展開說明；練習帳密提示放在欄位前。登入使用表單 submit 事件攔截，Enter 與按鈕都經本機模擬路由，避免向靜態 Pages URL POST。
+- 新增登入首屏主要操作與 Enter 登入兩組瀏覽器回歸，總計 14 組；檢查 320、390、768、1024、1280、1600px 及 200% 文字大小。自訂資源與 login.css 快取版號為 v1.4.8。
+- 使用者已提供 `2026_12.16_v1 (1).docx`，已讀正文、24 張內嵌圖並更新 DOC_COMPARISON；它是操作手冊，沒有練習站的 RWD／像素／SSO 驗收要求。尚缺對方原始範圍交代及完整逐課資格／學分資料。候補核定與排除時間排序、第 1–3 天流程、十二格逐項自動驗收仍未完整實作或驗證，不能全歸因於缺資料。原始外部檔案不提交。
 
 ### P2：封測 → 正式版同步與發布
 

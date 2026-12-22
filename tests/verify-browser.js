@@ -408,6 +408,39 @@ async function main() {
     assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   });
 
+  await test('login heading, panel, and primary action fit the viewport instead of only avoiding overflow', async (context, base) => {
+    for (const [width,height] of [[320,844],[390,844],[768,900],[1024,768],[1280,720],[1600,900]]) {
+      const page=await context.newPage(); await page.setViewportSize({width,height});
+      await page.goto(base + '/Home/Index.html');
+      const layout=await page.evaluate(()=>{
+        const panel=document.querySelector('.practice-login-panel').getBoundingClientRect();
+        const heading=document.querySelector('.practice-login-heading').getBoundingClientRect();
+        const button=document.getElementById('loginBtn').getBoundingClientRect();
+        return {overflow:document.documentElement.scrollWidth>innerWidth,panel:{x:panel.x,width:panel.width},headingRight:heading.right,buttonBottom:button.bottom,buttonHeight:button.height};
+      });
+      assert(!layout.overflow, 'Login overflow at ' + width);
+      assert(layout.buttonBottom < height - 8, 'Login button starts below viewport at ' + width);
+      assert(layout.buttonHeight >= 44);
+      if (width >= 1100) assert(layout.headingRight < layout.panel.x, 'Columns overlap at ' + width);
+      await page.close();
+    }
+    const zoom=await context.newPage(); await zoom.setViewportSize({width:1280,height:900});
+    await zoom.goto(base + '/Home/Index.html');
+    await zoom.evaluate(()=>document.documentElement.style.fontSize='200%');
+    assert(!(await zoom.evaluate(()=>document.documentElement.scrollWidth>innerWidth)), 'Login overflows with 200% text');
+    await zoom.locator('#loginBtn').scrollIntoViewIfNeeded();
+    assert(await zoom.locator('#loginBtn').isVisible());
+  });
+
+  await test('practice login supports Enter without posting to the static Pages URL', async (context, base) => {
+    const page=await context.newPage(); await page.goto(base + '/Home/Index.html');
+    assert.equal(await page.locator('#LDAPTB').inputValue(), '113999001');
+    await page.locator('#passTB').press('Enter');
+    await page.waitForURL('**/Main/RegSub.html'); await ready(page);
+    await page.waitForSelector('#csTable tbody tr');
+    assert.equal(await page.evaluate(()=>PracticeStore.get().selected.length), 6);
+  });
+
   console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
