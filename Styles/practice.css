@@ -639,3 +639,12 @@ a:not(.btn):not(.nav-link):not(.navbar-brand), .btn-link { color: #126f80; }
   .practice-teacher-page #listDiv button[data-action],
   #calDiv details .btn { min-height: 44px; }
 }
+
+/* 加簽／退課欄位位於階段容器內，窄螢幕也必須覆蓋其 Bootstrap col-4。 */
+@media (max-width: 991.98px) {
+  #practiceMainContent .practice-application-fields > .row { --bs-gutter-x: 0; margin-inline: 0 !important; padding-inline: 0 !important; }
+  #practiceMainContent .practice-application-fields > .row > [class*="col-"] { flex: 0 0 100%; width: 100%; max-width: 100%; margin-left: 0 !important; }
+}
+#practiceFillNotice { margin-top: 0.5rem; font-size: 0.875rem; color: var(--practice-muted); }
+#practiceToastContainer, #practiceToastContainer .toast { pointer-events: none; }
+#practiceToastContainer .btn-close { pointer-events: auto; }
