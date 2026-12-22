@@ -12,9 +12,10 @@
   const STORE_KEY = CFG.storageKey || 'nccu-adddrop-practice-v3';
   const DEFAULT_FULL = Array.isArray(CFG.fullDemoCodes) ? CFG.fullDemoCodes : ['002348001', '032002021'];
 
-  // 四個階段 [說明]：雙系統併行（第4~6天）→ 登記補登（第7天）→ 教師／開課單位審核（第8~12天）→ 學生確認（第13~14天）
+  // 五個階段 [說明]：加退選（第1~3天）→ 雙系統併行（第4~6天）→ 登記補登（第7天）→ 教師／開課單位審核（第8~12天）→ 學生確認（第13~14天）
   // 對應學校程式裡的選課階段代碼 [程式]
   const STAGES = {
+    adddrop: { code: 'secondon', label: '加退選（第1–3天）' },
     overlap: { code: 'adddropoverlapping', label: '雙系統併行（第4–6天）' },
     register: { code: 'onlineadddropon', label: '登記（第7天）' },
     review: { code: 'onlineadddropoff', label: '教師審核（第8–12天）' },
@@ -63,9 +64,15 @@
       downloadedConflicts: false,
       fullCourses: DEFAULT_FULL.slice(),
       allocationRan: false,
+      initialFailuresImported: false,
+      seatAvailability: {},
+      seatQueues: {},
+      queueSequence: 0,
+      demoEnrollments: {},
       timetablePreview: true,
     };
   }
+  const CATALOG_CODE = code => /^\d{9}$/.test(code) && Boolean(COURSE_CATALOG[code]);
   function normalizeState(raw) {
     const base = fresh();
     if (!raw || typeof raw !== 'object') return base;
@@ -82,6 +89,11 @@
       raw.initialSelected.every(s => s && /^\d{9}$/.test(s.code) && COURSE_CATALOG[s.code])
       ? raw.initialSelected.map(s => ({ code: s.code, channel: '自訂初始課表', room: '', reserve: true, note: '' })) : null;
     merged.fullCourses = Array.isArray(raw.fullCourses) ? raw.fullCourses : DEFAULT_FULL.slice();
+    merged.initialFailuresImported = Boolean(raw.initialFailuresImported);
+    merged.seatAvailability = Object.fromEntries(Object.entries(raw.seatAvailability || {}).filter(([code, n]) => CATALOG_CODE(code) && Number.isInteger(n) && n >= 0));
+    merged.seatQueues = Object.fromEntries(Object.entries(raw.seatQueues || {}).filter(([code, q]) => CATALOG_CODE(code) && Array.isArray(q)).map(([code, q]) => [code, q.filter(x => x && typeof x.id === 'string' && Number.isFinite(x.enteredAt) && Number.isInteger(x.order) && x.order > 0).sort((a, b) => a.enteredAt - b.enteredAt || a.order - b.order)]));
+    merged.queueSequence = Math.max(0, Number.isSafeInteger(raw.queueSequence) ? raw.queueSequence : 0, ...Object.values(merged.seatQueues).flat().map(x => x.order));
+    merged.demoEnrollments = Object.fromEntries(Object.entries(raw.demoEnrollments || {}).filter(([code, n]) => CATALOG_CODE(code) && Number.isInteger(n) && n >= 0));
     merged.downloadedConflicts = Boolean(raw.downloadedConflicts);
     merged.allocationRan = Boolean(raw.allocationRan);
     merged.timetablePreview = raw.timetablePreview !== false;
@@ -113,6 +125,7 @@
   const totalCredits = () => S.selected.reduce((n, s) => n + credit(s.code), 0);
   const isLimited = CFG.isLimitedCourse || (code => code.startsWith('002') || code.startsWith('032002')); // 體育、大學英文 [說明]
   const isDefense = code => (CFG.isDefenseCourse ? CFG.isDefenseCourse(C(code)) : Boolean(C(code)?.name?.includes('全民國防')));
+  const isAddDropOpen = () => S.stage === 'adddrop' || S.stage === 'overlap';
   const isRegOpen = () => S.stage === 'register' || S.stage === 'overlap';
 
   function slots(time) {
@@ -273,9 +286,9 @@
   }
 
   function cslView() {
-    const allocBar = S.stage === 'overlap'
+    const allocBar = isAddDropOpen()
       ? `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mx-lg-1 px-4 mt-2">
-           <div class="small text-muted">提示：加退選第 4–6 天併行時，若要換班，請先在「選課清單」取消原課的「優先保留本課程」並儲存，再按右側按鈕模擬分發。</div>
+           <div class="small text-muted">提示：第 1–6 天加退選若要換班，請先在「選課清單」取消原課的「優先保留本課程」並儲存，再按右側按鈕模擬分發。</div>
            <button type="button" class="btn btn-warning btn-sm fw-bold" onclick="practiceRunAllocation()">
              <i class="fa-solid fa-bolt me-1"></i>模擬下午 5:00 遞補分發
            </button>
@@ -326,8 +339,28 @@
     </div>`;
   }
 
+  function initialFailuresTools() {
+    if (S.stage !== 'adddrop') return '';
+    return `<details class="m-3"><summary>初選落選資料（練習設定）</summary>
+      <p class="small mt-2">首度進入本階段會帶入至多兩門示範落選課（略過已選上或已在清單的課，合計最多 50 科）。可貼上本站九碼科號，取代遞補清單；不會加入加簽清單。</p>
+      <label for="practiceInitialFailuresTB">初選落選科號</label>
+      <textarea id="practiceInitialFailuresTB" class="form-control" rows="2">${esc(S.wl.map(x => x.code).join(' '))}</textarea>
+      <button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="practiceImportInitialFailures()">取代遞補清單</button></details>`;
+  }
+  function importInitialFailures(text) {
+    load();
+    if (S.stage !== 'adddrop') return { success: false, message: msg('INITIAL_FAILURES_CLOSED', '請先切換至第 1–3 天加退選。') };
+    const codes = [...new Set(String(text || '').trim().split(/[\s,，]+/).filter(Boolean))];
+    const invalid = codes.filter(code => !CATALOG_CODE(code) || C(code).ended || isSelected(code) || S.csl.some(x => x.code === code));
+    if (invalid.length || codes.length + S.csl.length > SELECTING_WAITING_LIMIT) return { success: false, message: invalid.length ? '無效、已選上、已結束或已登記的科號：' + invalid.join('、') : '登記與遞補合計超過 50 科。' };
+    S.wl = codes.map(code => ({ code, reserve: false, note: '自訂示範初選落選，自動帶入遞補' }));
+    S.initialFailuresImported = true;
+    save();
+    return { success: true, message: `已帶入 ${codes.length} 門初選落選課至遞補清單。` };
+  }
+
   function wlView() {
-    if (!S.wl.length) return snapshotInput('wl') + emptyBox('目前尚未有任何資料。');
+    if (!S.wl.length) return snapshotInput('wl') + initialFailuresTools() + emptyBox('目前尚未有任何資料。');
     const rows = S.wl.map((item, i) => {
       const c = C(item.code) || {};
       return `<tr>
@@ -342,7 +375,7 @@
         <td class="small">${esc(item.note || '')}</td>
       </tr>`;
     }).join('');
-    return snapshotInput('wl') + `
+    return snapshotInput('wl') + initialFailuresTools() + `
     <div class="table-responsive my-3">
       <table class="table regcourse-table table-striped">
         <thead><tr>
@@ -480,10 +513,18 @@
         if (r.result === T.AGREE && r.confirm === 'pending') {
           const name = esc(c.name).replace(/'/g, '');
           actionHtml = `<a href="javascript:void(0)" onclick="${isCal ? 'confirmCourseAdd' : 'confirmCourseDelete'}('${r.code}', '${name}')">確認</a>`;
-        } else if (isCal && r.confirm === T.WAIT_FULL) {
-          actionHtml = `${esc(r.confirm)}<div><button type="button" class="btn btn-outline-success btn-sm mt-1" onclick="practiceReleaseSeat('${r.code}')">模擬釋出 1 名額</button></div>`;
         } else {
           actionHtml = esc(r.confirm || '');
+        }
+        if (isCal && isLimited(r.code) && r.result === T.AGREE) {
+          const queue = S.seatQueues[r.code] || [];
+          const pos = queue.findIndex(x => x.id === 'self') + 1;
+          actionHtml += `<details class="small mt-2"><summary>候補演練設定</summary>
+            <p>示範可用名額 ${seatCount(r.code)}／${seatCapacity(r.code)}；候補 ${queue.length} 人；${pos ? '目前第 ' + pos + ' 位' : '目前未在候補序列'}。</p>
+            <p>核定時間：${Number.isFinite(r.approvedAt) ? esc(new Date(r.approvedAt).toLocaleString('zh-TW', { hour12: false })) : '舊資料未記錄'}<br>入隊時間：${r.queueEnteredAt !== undefined ? esc(new Date(r.queueEnteredAt).toLocaleString('zh-TW', { hour12: false })) : '尚未入隊'}</p>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="practiceAddDemoWaiter('${r.code}')">加入一名示範候補者</button>
+            <button type="button" class="btn btn-outline-success btn-sm mt-1" onclick="practiceReleaseSeat('${r.code}')">模擬釋出 1 名額</button>
+            <p>皆為虛構名額與候補者；同時入隊暫依操作順序排列。</p></details>`;
         }
         tail = `<td class="text-nowrap">${esc(r.result || '')}</td><td style="min-width: 170px;">${actionHtml}</td>`;
       } else if (registerStage) {
@@ -570,6 +611,7 @@
 
   function saveCoursesSelected(fd) {
     if (!isCurrentSnapshot('selected', fd)) return staleListResult();
+    if (!isAddDropOpen()) return ok(msg('NON_OVERLAP_PERIOD', '目前非加退選期間。'));
     const blocked = [];
     const dropped = [];
     S.selected.forEach((s, i) => {
@@ -592,6 +634,7 @@
         }
       });
       S.selected = S.selected.filter(s => !dropCodes.has(s.code));
+      dropped.forEach(s => { if (isLimited(s.code)) setSeatCount(s.code, seatCount(s.code) + 1); });
       if (typeof loadedViews !== 'undefined') loadedViews.cdl = false;
     }
     const retried = dropped.length ? retryAutoAdds() : [];
@@ -605,7 +648,7 @@
   }
 
   function addToCsl(fd) {
-    if (S.stage !== 'overlap') return ok('請先切換到「0 併行(第4-6天)」階段再操作登記清單。');
+    if (!isAddDropOpen()) return ok(msg('NON_OVERLAP_PERIOD', '目前非加退選期間。'));
     const code = String(fd.get('cslAddTB') || '').trim();
     const alsoTrack = fd.getAll('cslAddCB').includes('true');
     const c = C(code);
@@ -621,7 +664,7 @@
   }
 
   function addBatchToCsl(fd) {
-    if (S.stage !== 'overlap') return ok('請先切換到「0 併行(第4-6天)」階段再操作登記清單。');
+    if (!isAddDropOpen()) return ok(msg('NON_OVERLAP_PERIOD', '目前非加退選期間。'));
     const tokens = String(fd.get('cslAddBatchTB') || '').trim().split(/[\s,，]+/).filter(Boolean);
     if (!tokens.length) return ok('請輸入完整科目代碼（九碼）。');
     const next = [];
@@ -648,7 +691,7 @@
   }
 
   function saveCsl(fd) {
-    if (S.stage !== 'overlap') return ok(msg('NON_OVERLAP_PERIOD', '目前非雙系統併行期間。'));
+    if (!isAddDropOpen()) return ok(msg('NON_OVERLAP_PERIOD', '目前非雙系統併行期間。'));
     if (!isCurrentSnapshot('csl', fd)) return staleListResult();
     const del = new Set(fd.getAll('cslDelCB').map(String));
     const reserves = new Set(fd.getAll('cslReserveCB').map(String));
@@ -666,6 +709,7 @@
 
   function saveWl(fd) {
     if (!isCurrentSnapshot('wl', fd)) return staleListResult();
+    if (!isAddDropOpen()) return ok(msg('NON_OVERLAP_PERIOD', '目前非加退選期間。'));
     const del = fd.getAll('wlDelCB').map(String);
     const reserves = new Set(fd.getAll('wlReserveCB').map(String));
     S.wl = S.wl.filter(item => !del.includes(item.code));
@@ -735,7 +779,7 @@
   // 模擬下午 5:00 加退選遞補分發 [說明四-5]
   function runAllocation() {
     load();
-    if (S.stage !== 'overlap') return { summary: msg('NON_OVERLAP_PERIOD', '目前非雙系統併行期間。'), enrolled: [], blocked: [] };
+    if (!isAddDropOpen()) return { summary: msg('NON_OVERLAP_PERIOD', '目前非雙系統併行期間。'), enrolled: [], blocked: [] };
     const queue = [
       ...S.csl.map(item => ({ ...item, from: 'csl' })),
       ...S.wl.map(item => ({ ...item, from: 'wl' })),
@@ -784,6 +828,7 @@
       let removedCal = false;
       const calIdx = S.cal.findIndex(r => r.code === item.code);
       if (calIdx >= 0) {
+        if (isLimited(item.code)) leaveQueue(S.cal[calIdx]);
         addLog('加簽', item.code, S.cal[calIdx].channel, T.OVERLAP_AUTO_REMOVED);
         S.cal.splice(calIdx, 1);
         removedCal = true;
@@ -803,6 +848,8 @@
         addFdl(old.code, old.channel, '系統處理', how);
       });
       S.selected = S.selected.filter(s => !hitCodes.has(s.code));
+      hits.forEach(old => { if (isLimited(old.code)) setSeatCount(old.code, seatCount(old.code) + 1); });
+      if (isLimited(item.code)) setSeatCount(item.code, seatCount(item.code) - 1);
       S.selected.push({
         code: item.code,
         channel: '遞補分發',
@@ -861,9 +908,13 @@
     if (err === 'clash') return ok(`${label(r.code)} --> ${T.CONFIRM_CLASH_ALERT}`);
     if (err === 'credit') return ok(`${label(r.code)} --> ${msg('CONFIRM_CREDIT_ALERT', '加簽後將超過學分上限，請先退選其他科目再重新按下確認')}`);
     if (err === 'over') return ok(`${label(r.code)} --> ${msg('CONFIRM_LIMIT_ALERT', '加簽科目數已達上限。')}`);
+    if (isLimited(r.code) && (seatCount(r.code) === 0 || queueFor(r.code).length)) return ok(T.WAIT_FULL);
+    if (isLimited(r.code)) setSeatCount(r.code, seatCount(r.code) - 1);
     enroll(r.code);
     r.confirm = T.ADD_OK;
+    const retried = retryAutoAdds();
     save();
+    emitAutoRetried(retried);
     return ok(`${label(r.code)} --> ${T.ADD_OK}。`);
   }
 
@@ -874,52 +925,130 @@
   }
   function drop(code, record) {
     const index = S.selected.findIndex(s => s.code === code);
-    const waiting = new Map(S.cal.map(r => [r.code, r.confirm]));
+    const waiting = new Map(S.cal.map(r => [r.code, { confirm: r.confirm, queueEnteredAt: r.queueEnteredAt, queueOrder: r.queueOrder }]));
     const before = record && index >= 0 ? {
       course: { ...S.selected[index] }, index, credits: totalCredits(),
-      selectedCodes: S.selected.map(s => s.code), autoAdds: [],
+      selectedCodes: S.selected.map(s => s.code), autoAdds: [], limitedBefore: limitedState(),
     } : null;
     S.selected = S.selected.filter(s => s.code !== code);
+    if (index >= 0 && isLimited(code)) setSeatCount(code, seatCount(code) + 1);
     S.dropDone++;
     const retried = retryAutoAdds();
     if (before) {
       before.autoAdds = retried.map(code => ({
-        code, confirm: waiting.get(code), reviewVersion: S.cal.find(r => r.code === code).reviewVersion || 0,
+        code, ...waiting.get(code), reviewVersion: S.cal.find(r => r.code === code).reviewVersion || 0,
         selected: { ...S.selected.find(s => s.code === code) },
       }));
+      before.limitedAfter = limitedState();
       record.undoDrop = before;
     }
     return retried;
   }
-  // 核定即加簽、但因衝堂／學分上限／課程額滿暫時無法加上的科目，排除條件或名額釋出後自動重試 [說明]
+  // 手冊三：核定時可排隊者依核定時間；衝堂／學分排除後才進入遞補序。
+  // 同一時間以本機操作序穩定排序是練習假設，正式平手規則待學校確認。
+  function limitedState() {
+    return JSON.parse(JSON.stringify({ seatAvailability: S.seatAvailability, seatQueues: S.seatQueues, fullCourses: S.fullCourses, demoEnrollments: S.demoEnrollments }));
+  }
+  const seatCapacity = code => /^\d+$/.test(String(C(code)?.limit || '')) && Number(C(code).limit) > 0 ? Number(C(code).limit) : 1;
+  const seatCount = code => S.seatAvailability[code] ?? (S.fullCourses.includes(code) ? 0 : 1);
+  function setSeatCount(code, count) {
+    count = Math.max(0, Math.min(count, seatCapacity(code) - Number(isSelected(code)) - (S.demoEnrollments[code] || 0)));
+    S.seatAvailability[code] = count;
+    S.fullCourses = S.fullCourses.filter(x => x !== code);
+    if (count === 0) S.fullCourses.push(code);
+  }
+  const queueFor = code => S.seatQueues[code] || (S.seatQueues[code] = []);
+  function leaveQueue(r) {
+    if (S.seatQueues[r.code]) S.seatQueues[r.code] = S.seatQueues[r.code].filter(x => x.id !== 'self');
+    delete r.queueEnteredAt;
+    delete r.queueOrder;
+  }
+  function joinQueue(r, enteredAt = Date.now()) {
+    const queue = queueFor(r.code);
+    if (!queue.some(x => x.id === 'self')) {
+      const item = { id: 'self', enteredAt, order: ++S.queueSequence };
+      queue.push(item);
+      r.queueEnteredAt = item.enteredAt;
+      r.queueOrder = item.order;
+      // 舊版資料沒有核定時間；保留未知，不以現在時間冒充核定時間。
+    }
+    queue.sort((a, b) => a.enteredAt - b.enteredAt || a.order - b.order);
+  }
+  function drainQueue(code) {
+    const succeeded = [];
+    const queue = queueFor(code);
+    while (seatCount(code) > 0 && queue.length) {
+      const head = queue.shift();
+      if (head.id !== 'self') {
+        setSeatCount(code, seatCount(code) - 1);
+        S.demoEnrollments[code] = (S.demoEnrollments[code] || 0) + 1;
+        continue;
+      }
+      const r = S.cal.find(x => x.code === code && x.result === T.AGREE && x.confirm === T.WAIT_FULL);
+      if (!r) continue;
+      const err = enrollCheck(code);
+      if (err) {
+        r.confirm = err === 'over' ? T.ADD_OVER : err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
+        delete r.queueEnteredAt;
+        delete r.queueOrder;
+        continue;
+      }
+      setSeatCount(code, seatCount(code) - 1);
+      enroll(code);
+      r.confirm = T.ADD_OK;
+      succeeded.push(code);
+    }
+    return succeeded;
+  }
   function retryAutoAdds() {
     const succeeded = [];
-    S.cal.filter(r => r.confirm === T.WAIT_CLASH || r.confirm === T.WAIT_CREDIT || r.confirm === T.WAIT_FULL).forEach(r => {
+    S.cal.filter(r => r.result === T.AGREE && (r.confirm === T.WAIT_CLASH || r.confirm === T.WAIT_CREDIT || r.confirm === T.WAIT_FULL)).forEach(r => {
       const err = enrollCheck(r.code);
-      if (!err) {
-        if (isLimited(r.code) && S.fullCourses.includes(r.code)) {
-          r.confirm = T.WAIT_FULL;
-        } else {
-          enroll(r.code);
-          r.confirm = T.ADD_OK;
-          succeeded.push(r.code);
-        }
-      } else if (err === 'over') {
-        r.confirm = T.ADD_OVER;
+      if (err) {
+        if (isLimited(r.code)) leaveQueue(r);
+        r.confirm = err === 'over' ? T.ADD_OVER : err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
+      } else if (isLimited(r.code)) {
+        r.confirm = T.WAIT_FULL;
+        joinQueue(r);
+        succeeded.push(...drainQueue(r.code));
       } else {
-        r.confirm = err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
+        enroll(r.code);
+        r.confirm = T.ADD_OK;
+        succeeded.push(r.code);
       }
     });
     return succeeded;
   }
-
   function releaseSeat(code) {
     load();
-    S.fullCourses = S.fullCourses.filter(c => c !== code);
+    if (!C(code) || !isLimited(code)) return [];
+    const background = seatCapacity(code) - Number(isSelected(code)) - (S.demoEnrollments[code] || 0) - seatCount(code);
+    // 虛構背景名額用完時，可模擬已選上的示範候補者退課；不會退掉練習學生。
+    if (background <= 0 && S.demoEnrollments[code]) S.demoEnrollments[code]--;
+    setSeatCount(code, seatCount(code) + 1);
+    // 先重檢資格，不能讓重新衝堂者佔用候補位置。
     const retried = retryAutoAdds();
+    retried.push(...drainQueue(code));
     save();
     emitAutoRetried(retried);
     return retried;
+  }
+  function addDemoWaiter(code) {
+    load();
+    if (!C(code) || !isLimited(code)) return false;
+    const order = ++S.queueSequence;
+    queueFor(code).push({ id: 'demo-' + order, enteredAt: Date.now(), order });
+    const retried = retryAutoAdds();
+    retried.push(...drainQueue(code));
+    save();
+    emitAutoRetried(retried);
+    return true;
+  }
+  function limitedQueueInfo(code) {
+    load();
+    const queue = S.seatQueues[code] || [];
+    return { capacity: seatCapacity(code), available: seatCount(code), position: queue.findIndex(x => x.id === 'self') + 1, waiting: queue.length,
+      demoEnrolled: S.demoEnrollments[code] || 0, entries: queue.map(x => ({ ...x })) };
   }
 
   function confirmDelete(body) {
@@ -1043,7 +1172,7 @@
     if (err === 'over') return '同意將超過加簽額度上限';
     if (err === 'clash') return '同意將因衝堂進入待完成重試';
     if (err === 'credit') return '同意將因超學分進入待完成重試';
-    if (isLimited(code) && S.fullCourses.includes(code)) return '同意將因額滿進入候補中';
+    if (isLimited(code) && (seatCount(code) === 0 || (S.seatQueues[code] || []).length)) return '同意將因額滿或前方有候補者進入候補中';
     return '同意將直接加入選課清單';
   }
 
@@ -1055,10 +1184,11 @@
     r.reviewVersion = (r.reviewVersion || 0) + 1;
     if (!approve) { r.result = T.DISAGREE; r.confirm = ''; return { changed: true, retried }; }
     r.result = T.AGREE;
+    r.approvedAt = Date.now();
     if (kind === 'cal' && c.addConfirm === '核定即加簽') {
       const err = enrollCheck(code);
       if (!err) {
-        if (isLimited(code) && S.fullCourses.includes(code)) r.confirm = T.WAIT_FULL;
+        if (isLimited(code)) { r.confirm = T.WAIT_FULL; joinQueue(r, r.approvedAt); retried = drainQueue(code); }
         else { enroll(code); r.confirm = T.ADD_OK; }
       } else {
         r.confirm = err === 'over' ? T.ADD_OVER : err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
@@ -1068,6 +1198,7 @@
     } else {
       r.confirm = 'pending';
     }
+    if (kind === 'cal') retried.push(...retryAutoAdds());
     return { changed: true, retried };
   }
   function review(kind, code, approve) {
@@ -1104,6 +1235,7 @@
     if (kind !== 'cdl' || r.confirm !== T.DROP_OK) return plan;
     const undo = r.undoDrop;
     if (!undo) return { allowed: false, message: '這筆退課來自舊版紀錄，缺少完整還原資料。請重新載入情境包或重設練習後再演練。' };
+    if (!undo.limitedBefore && (isLimited(code) || (undo.autoAdds || []).some(x => isLimited(x.code)))) return { allowed: false, message: msg('LEGACY_QUEUE_UNDO', '舊版退課缺少候補及名額還原資料，請重新載入情境包或重設練習。') };
     if (isSelected(code)) return { allowed: false, message: '原課已重新選上，無法再撤銷這筆退課。' };
     for (const added of undo.autoAdds) {
       const current = S.cal.find(x => x.code === added.code);
@@ -1114,6 +1246,17 @@
         return { allowed: false, message: `${label(added.code)} 在退課後已有其他異動，無法安全回滾。請先重設練習或重新載入情境包。` };
       }
       plan.autoAdds.push(added);
+    }
+    if (undo.limitedAfter && JSON.stringify(limitedState()) !== JSON.stringify(undo.limitedAfter)) {
+      // 允許先單獨撤銷相依加簽，但不得覆蓋其他候補者或釋出名額的後續操作。
+      const expected = JSON.parse(JSON.stringify(undo.limitedAfter));
+      for (const added of undo.autoAdds.filter(x => isLimited(x.code) && !plan.autoAdds.some(a => a.code === x.code))) {
+        const n = (expected.seatAvailability[added.code] ?? (expected.fullCourses.includes(added.code) ? 0 : 1)) + 1;
+        expected.seatAvailability[added.code] = n;
+        expected.fullCourses = expected.fullCourses.filter(x => x !== added.code);
+        expected.seatQueues[added.code] = (expected.seatQueues[added.code] || []).filter(x => x.id !== 'self');
+      }
+      if (JSON.stringify(limitedState()) !== JSON.stringify(expected)) return { allowed: false, message: msg('QUEUE_CHANGED_UNDO', '候補或名額已有後續異動，無法安全還原本次退課。請重新載入情境。') };
     }
     const rollingBack = new Set(plan.autoAdds.map(x => x.code));
     const remaining = S.selected.filter(x => !rollingBack.has(x.code));
@@ -1143,12 +1286,28 @@
     if (kind === 'cal' && r.confirm === T.ADD_OK) {
       S.selected = S.selected.filter(s => s.code !== code);
       S.addDone = Math.max(0, S.addDone - 1);
+      if (isLimited(code)) setSeatCount(code, seatCount(code) + 1);
     } else if (kind === 'cdl' && r.confirm === T.DROP_OK) {
       S.selected = plan.selected;
-      plan.autoAdds.forEach(added => { S.cal.find(x => x.code === added.code).confirm = added.confirm; });
+      plan.autoAdds.forEach(added => {
+        const current = S.cal.find(x => x.code === added.code);
+        current.confirm = added.confirm;
+        for (const field of ['queueEnteredAt', 'queueOrder']) {
+          if (added[field] === undefined) delete current[field]; else current[field] = added[field];
+        }
+      });
+      if (r.undoDrop.limitedBefore) {
+        const restored = r.undoDrop.limitedBefore;
+        Object.assign(S, JSON.parse(JSON.stringify(restored)));
+        // 已先撤銷的相依加簽不得回到候補隊列。
+        for (const added of r.undoDrop.autoAdds.filter(x => !plan.autoAdds.some(a => a.code === x.code))) {
+          if (isLimited(added.code)) S.seatQueues[added.code] = (S.seatQueues[added.code] || []).filter(x => x.id !== 'self');
+        }
+      }
       S.addDone = Math.max(0, S.addDone - plan.autoAdds.length);
       S.dropDone = Math.max(0, S.dropDone - 1);
     }
+    if (kind === 'cal') { leaveQueue(r); delete r.approvedAt; }
     delete r.undoDrop;
     r.reviewVersion = (r.reviewVersion || 0) + 1;
     r.result = '';
@@ -1218,6 +1377,13 @@
     if (!STAGES[stage]) return;
     load();
     S.stage = stage;
+    if (stage === 'adddrop' && !S.initialFailuresImported) {
+      const codes = CFG.demoInitialFailedCodes || [];
+      codes.filter(code => C(code) && !C(code).ended && !isSelected(code) && !S.csl.some(x => x.code === code) && !S.wl.some(x => x.code === code)).forEach(code => {
+        if (S.csl.length + S.wl.length < SELECTING_WAITING_LIMIT) S.wl.push({ code, reserve: false, note: '示範初選落選，自動帶入遞補' });
+      });
+      S.initialFailuresImported = true;
+    }
     save();
   }
   function setLevel(level) {
@@ -1292,6 +1458,10 @@
     activeLimit: () => { load(); return activeLimit(); },
     activeStudent: () => { load(); return activeStudent(); },
     releaseSeat,
+    addDemoWaiter,
+    limitedQueueInfo,
+    importInitialFailures,
+    isAddDropOpen: () => { load(); return isAddDropOpen(); },
     runAllocation,
     course: C,
     credit,
@@ -1321,6 +1491,17 @@
     toggleTimetablePreview(enabled);
     const stlDiv = document.getElementById('stlDiv');
     if (stlDiv) stlDiv.innerHTML = stlView();
+  };
+  window.practiceImportInitialFailures = function () {
+    const input = document.getElementById('practiceInitialFailuresTB');
+    if (!input || !confirm('要以輸入科號取代目前遞補清單嗎？')) return;
+    const result = importInitialFailures(input.value);
+    alert(result.message);
+    if (result.success) location.reload();
+  };
+  window.practiceAddDemoWaiter = function (code) {
+    addDemoWaiter(code);
+    if (typeof loadPartialViews === 'function') loadPartialViews(['cal'], () => {});
   };
   window.practiceReleaseSeat = function (code) {
     releaseSeat(code);

@@ -10,7 +10,7 @@
 - **目前版本**：`v1.4（封測參考版・完整互動演練）`
   - 已合併 PR #1、PR #2、PR #3、PR #4（全部在 `chubbyyc/nccu-adddrop-practice`）
   - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 PR #4 已合併，main 的 verify／browser 通過；後續修正結果請見對應 Fork PR
-  - 自動化驗證套件（`tests/verify-simulator.js`）：`36 / 36 PASS`（另有 14 組瀏覽器測試）（本機）
+  - 自動化驗證套件（`tests/verify-simulator.js`）：`58 / 58 PASS`（另有 17 組瀏覽器測試）（本機）
 
 ## 2. 不可違反的邊界與慣例
 1. **官方原始檔案維持 0 diff**：**絕對不要修改**以下三個檔案（維持與 `upstream/main` 完全一致）：
@@ -28,15 +28,15 @@
 |---|---|
 | `Scripts/simulator-config.js` | 版本資訊、規則上限、`messages`（標記 `confirmed` / `inferred`）、`fullDemoCodes`、共用 `parseSlots` / `clashCourses` |
 | `Scripts/data/data.js` | 在 `courses.js`（164 門）上疊加 13 門「規則示範」課（共 177 門）、學制設定（`STUDENT_PROFILES`）、初始選課清單 |
-| `Scripts/mock-server.js` | 攔截 `/RegCourseMVCD/Main/*` 的 `fetch` 請求；實作 `localStorage` 狀態、四階段流程、併行遞補分發、自動重試、教師審核／預覽／撤銷重審、5 組一鍵情境包、課表衝堂預覽、`auditCoursesSelected` |
+| `Scripts/mock-server.js` | 攔截 `/RegCourseMVCD/Main/*` 的 `fetch` 請求；實作 `localStorage` 狀態、五階段流程、併行遞補分發、自動重試、教師審核／預覽／撤銷重審、5 組一鍵情境包、課表衝堂預覽、`auditCoursesSelected` |
 | `Scripts/practice-ui.js` | 全站非官方聲明橫幅、`版本差異說明` 彈窗、`練習引導 & 衝堂對照表` 抽屜（含 `一鍵情境包`、`我的課表`、6 題小測驗、9 任務、4×3 對照表、三階段時程）、頁尾收合與 `ResizeObserver` 留白同步 |
 | `Styles/practice.css` | 練習版附加樣式（橫幅、對照表、課表衝堂覆蓋層、情境包卡片、頁尾收合） |
-| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.8`） |
-| `Home/Index.html` | 登入頁（響應式登入表單＋`?v=1.4.8`） |
+| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.9`） |
+| `Home/Index.html` | 登入頁（響應式登入表單＋`?v=1.4.9`） |
 | `Teacher/index.html` | 教師審核示意頁（批次同意／不同意、核定預覽、`撤銷重審`、1280px 無水平裁切） |
 | `Qry/index.html` | 課程查詢頁（`⋯` 雙語選課設定彈窗、示範課篩選、`與課表衝堂` 紅標與 `不與課表衝堂` 篩選） |
-| `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（36 項測試） |
-| `tests/verify-browser.js` | Playwright 瀏覽器回歸（12 組） |
+| `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（58 項測試） |
+| `tests/verify-browser.js` | Playwright 瀏覽器回歸（17 組） |
 | `.github/workflows/verify.yml` | push / PR 至 `main` 時逐檔 `node --check` 並執行測試 |
 
 ## 4. 後續待辦清單（v1.4+）
@@ -102,6 +102,17 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 - 新生密碼及原頁瀏覽器限制改為可展開說明；練習帳密提示放在欄位前。登入使用表單 submit 事件攔截，Enter 與按鈕都經本機模擬路由，避免向靜態 Pages URL POST。
 - 新增登入首屏主要操作與 Enter 登入兩組瀏覽器回歸，總計 14 組；檢查 320、390、768、1024、1280、1600px 及 200% 文字大小。自訂資源與 login.css 快取版號為 v1.4.8。
 - 使用者已提供 `2026_12.16_v1 (1).docx`，已讀正文、24 張內嵌圖並更新 DOC_COMPARISON；它是操作手冊，沒有練習站的 RWD／像素／SSO 驗收要求。尚缺對方原始範圍交代及完整逐課資格／學分資料。候補核定與排除時間排序、第 1–3 天流程、十二格逐項自動驗收仍未完整實作或驗證，不能全歸因於缺資料。原始外部檔案不提交。
+
+### 手冊可實作部分補齊
+- 新增 `adddrop`（第 1–3 天）對應官方 `secondon`；登記、排序、遞補與分發接受 adddrop／overlap，加簽登記仍限定 overlap／register。自行退選與遞補儲存也會驗證開放階段，避免新鮮表單繞過關閉期。既有退選測試改在合法的 overlap 執行。
+- `demoInitialFailedCodes` 集中於 simulator-config。首度進入 adddrop 將可用示範初選落選科目帶入 wl，受 50 科合計限制，排除已選上／已在清單；`initialFailuresImported` 防重複。`importInitialFailures(text)` 原子驗證後取代 wl，不加入 cal。
+- 候補狀態新增 `seatAvailability`、`seatQueues`、`queueSequence`、`demoEnrollments`；加簽紀錄另存 `approvedAt`、`queueEnteredAt`、`queueOrder`。舊資料無核定時間時保留未知，不以遷移時間冒充。
+- 本機名額以課程 limit（未知上限暫用一席示範）限制可用席數；虛構背景席釋出後依隊首遞補，背景席用完可模擬已選上的示範候補者退課，不自動退掉練習學生。入隊／核定時間與虛構候補者可於確認清單的「候補演練設定」查看及操作。
+- 符合條件者以核定時間入隊；先受衝堂／超學分阻擋者，排除後才入隊。新的衝堂或額度問題在本機異動／名額事件重檢；同時入隊及跨科目順序是練習假設。限額且需學生確認的課程，無名額時保留待確認，不擅自加入自動候補，待學校確認規則。
+- `undoDrop` 新增名額／候補前後快照與相依入隊欄位，後續佇列異動時拒絕覆寫。舊版涉及限額課程且缺少名額還原資料的退課紀錄安全拒絕還原。一般舊版非限額紀錄仍可按原規則還原。
+- 十二格換課驗證每格執行四個分支（兩種審核順序 × 確認／不確認退課），共 48 次；另補初選帶入、候補時間、容量、重入隊及撤銷保護測試，核心共 58 項。瀏覽器共 17 組，新增手機完整第 1–3 天流程、真實審核／逐一釋席，以及 Qry／教師 320–1600px 檢查。
+- 手機焦點避讓會記錄指標目標，指標按下期間不移動目標；鍵盤／程式焦點仍避讓。已重現並修復 pointerdown 在按鈕、捲動後 pointerup 落到表單而取消點擊的問題。教師／Qry 表格可鍵盤捲動並有提示，教師標題不折行、課名欄至少 160px、手機審核按鈕至少 44px 高。
+- 自訂資源版號 v1.4.9。三個官方原始檔不改；未向 upstream 推送。學校補件與保留假設獨立列於 SCHOOL_DATA_REQUEST.md；DOC_COMPARISON 已更新，實體裝置／Safari 與最終正式站逐字逐圖仍未完成驗收。
 
 ### P2：封測 → 正式版同步與發布
 

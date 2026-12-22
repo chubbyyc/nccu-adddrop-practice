@@ -441,6 +441,84 @@ async function main() {
     assert.equal(await page.evaluate(()=>PracticeStore.get().selected.length), 6);
   });
 
+
+  await test('days 1-3 use the real stage control, import initial failures, register and allocate on mobile', async (context, base) => {
+    const page=await context.newPage();await page.setViewportSize({width:390,height:844});
+    await page.goto(base+'/Main/RegSub.html');await ready(page);
+    await page.locator('#togglePracticeFooterBtn').click();
+    await Promise.all([page.waitForEvent('load'),page.locator('[data-practice-stage="adddrop"]').click()]);await ready(page);
+    assert.equal(await page.evaluate(()=>courseSelect),'secondon');
+    assert.equal(await page.evaluate(()=>PracticeStore.get().wl.length),2);
+    await page.locator('#calLoadBtn').waitFor({state:'hidden'});
+    await page.locator('#wlLoadBtn').click();
+    await page.locator('#wlDiv summary').click();
+    await page.locator('#practiceInitialFailuresTB').fill('032002021');
+    await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'取代遞補清單',exact:true}).click()]);await ready(page);
+    assert.equal(await page.evaluate(()=>PracticeStore.get().wl.length),1);
+    await page.locator('#cslLoadBtn').click();
+    await page.locator('#practiceCslBatchBlock').waitFor({state:'visible'});
+    await page.locator('#practiceCslBatchBlock summary').click();
+    await page.locator('#cslAddBatchTB').fill('032002011');await page.locator('#cslAddBatchBtn').click();
+    await page.locator('#confirmMsgModal.show').waitFor();await page.locator('#confirmMsgModal .btn-close').click();
+    await page.locator('#cslTable').waitFor();
+    await page.getByRole('button',{name:'模擬下午 5:00 遞補分發'}).click();
+    await page.waitForFunction(()=>PracticeStore.get().selected.some(x=>x.code==='032002011'));
+    assert.equal(await page.evaluate(()=>PracticeStore.get().cal.length),0);
+    assert(await page.evaluate(()=>PracticeStore.get().wl.some(x=>x.code==='032002021')));
+    assert(!(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
+  });
+
+  await test('teacher approval records queue time and student releases one seat per waiter using visible controls', async (context, base) => {
+    const page=await context.newPage();await page.goto(base+'/Main/RegSub.html');await ready(page);
+    await page.evaluate(()=>PracticeStore.addDemoWaiter('002348001'));
+    await page.locator('#calLoadBtn').click();await page.locator('#calAddTB').fill('002348001');
+    await page.locator('#calAddReasonTB').fill('候補時間演練');await page.locator('#calAddBtn').click();
+    await page.waitForFunction(()=>PracticeStore.get().cal.length===1);
+    const teacher=await context.newPage();await teacher.goto(base+'/Teacher/index.html');
+    await teacher.locator('[data-action="approve"][data-code="002348001"]').click();
+    assert.equal(await teacher.evaluate(()=>PracticeStore.limitedQueueInfo('002348001').position),2);
+    await page.evaluate(()=>PracticeStore.setStage('confirm'));await page.reload();await ready(page);
+    await page.setViewportSize({width:390,height:844});await page.locator('#calLoadBtn').click();
+    await page.locator('#calDiv summary').click();
+    assert((await page.locator('#calDiv details').innerText()).includes('目前第 2 位'));
+    const approved=await page.evaluate(()=>PracticeStore.get().cal[0].approvedAt);
+    await page.getByRole('button',{name:'模擬釋出 1 名額',exact:true}).click();
+    await page.locator('#calDiv details:not([open])').waitFor();
+    assert.equal(await page.evaluate(()=>PracticeStore.limitedQueueInfo('002348001').position),1);
+    assert(!(await page.evaluate(()=>PracticeStore.get().selected.some(x=>x.code==='002348001'))));
+    await page.locator('#calDiv summary').click();
+    await page.getByRole('button',{name:'模擬釋出 1 名額',exact:true}).click();
+    await page.waitForFunction(()=>PracticeStore.get().selected.some(x=>x.code==='002348001'));
+    assert.equal(await page.evaluate(()=>PracticeStore.get().addDone),1);
+    assert.equal(await page.evaluate(()=>PracticeStore.get().cal[0].approvedAt),approved);
+    assert.equal(await page.evaluate(()=>PracticeStore.limitedQueueInfo('002348001').available),0);
+    assert(!(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
+  });
+
+  await test('query and teacher pages fit all six widths with actual application rows', async (context, base) => {
+    const seed=await context.newPage();await seed.goto(base+'/Main/RegSub.html');await ready(seed);
+    await seed.evaluate(async()=>{const fd=new FormData();fd.set('calAddTB','002348001');fd.set('calAddReasonTB','版面驗證');await fetch('/RegCourseMVCD/Main/addCourseAddingList',{method:'POST',body:fd});});
+    await seed.close();
+    for (const width of [320,390,768,1024,1280,1600]) {
+      for (const route of ['Teacher/index.html','Qry/index.html']) {
+        const page=await context.newPage();await page.setViewportSize({width,height:900});await page.goto(base+'/'+route);
+        if (route.startsWith('Qry')) {await page.locator('#q').fill('002348001');assert(await page.getByText('002348001',{exact:true}).first().isVisible());}
+        else {
+          const approve=page.locator('[data-action="approve"][data-code="002348001"]');
+          assert(await approve.isVisible());
+          if (width<768) assert((await approve.boundingBox()).height>=44);
+          await approve.focus();
+          const box=await approve.boundingBox();assert(box.x>=0&&box.x+box.width<=width,'Teacher action cannot be reached at '+width);
+          assert((await page.locator('#listDiv tbody td:nth-child(2)').boundingBox()).width>=160);
+          await page.locator('#listDiv .table-responsive').evaluate(el=>{el.scrollLeft=0;});
+        }
+        assert((await page.locator('.regcourse-table thead').boundingBox()).height<75,'Table heading too tall at '+width);
+        assert(!(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)),route+' at '+width);
+        await page.close();
+      }
+    }
+  });
+
   console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
