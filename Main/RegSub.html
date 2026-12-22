@@ -12,7 +12,7 @@
     <link rel="stylesheet" type="text/css" href="../Styles/style.css">
     <link rel="stylesheet" type="text/css" href="../Styles/table.css">
     <link rel="stylesheet" type="text/css" href="../Styles/tab.css">
-    <link rel="stylesheet" type="text/css" href="../Styles/practice.css">
+    <link rel="stylesheet" type="text/css" href="../Styles/practice.css?v=1.3">
 
 </head>
 
@@ -65,28 +65,28 @@
         <!-- 基本資料 **程式 -->
         <div class="row justify-content-md-center mx-lg-1">
             <div class="col-md-10 mt-5">
-                <div class="row mb-3">
-                    <div class="col-3">
+                <div class="row mb-3 g-2">
+                    <div class="col-12 col-sm-6 col-md-4">
                         <label class="d-inline fs-4 fw-bold">學號：</label>
                         <div class="d-inline fs-4 fw-bold">113999001</div>
                     </div>
-                    <div class="col-3">
+                    <div class="col-12 col-sm-6 col-md-4">
                         <label class="d-inline fs-4 fw-bold">姓名：</label>
                         <div class="d-inline fs-4 fw-bold">練習同學</div>
 
                     </div>
-                    <div class="col-3">
+                    <div class="col-12 col-sm-6 col-md-4">
                         <label class="d-inline fs-4 fw-bold">系級：</label>
                         <div class="d-inline fs-4 fw-bold" id="studentDeptDisplay">公行二</div>
                     </div>
                 </div>
-                <div class="row my-2">
-                    <div class="col-3 ">
+                <div class="row my-2 g-2">
+                    <div class="col-6 col-md-3">
                         <label class="d-inline fs-6 fw-bolder">雙主修：</label>
                         <div class="d-inline fs-6"></div>
                     </div>
 
-                    <div class="col-3 ">
+                    <div class="col-6 col-md-3">
                         <label class="d-inline fs-6 fw-bolder">輔系一：</label>
                         <div class="d-inline fs-6"></div>
                     </div>
@@ -680,9 +680,13 @@
         </div>
     </div>
 
-    <footer class="footer text-center text-small">
-        <div class="practice-bar mb-1">
-            <div class="mb-1">
+    <footer class="footer text-center text-small" id="practiceFooter">
+        <div class="practice-bar">
+            <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mb-1">
+                <div id="practiceLiveStatus" class="practice-status-strip"></div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="togglePracticeFooterBtn" aria-expanded="true" aria-controls="practiceFooterControls">收合控制列</button>
+            </div>
+            <div id="practiceFooterControls" class="mb-1">
                 練習階段：
                 <span class="btn-group btn-group-sm ms-1">
                     <button type="button" class="btn btn-outline-secondary" data-practice-stage="overlap" onclick="practiceSetStage('overlap')">0 併行(第4-6天)</button>
@@ -699,21 +703,20 @@
                 <button type="button" class="btn btn-outline-dark ms-1" data-bs-toggle="modal" data-bs-target="#practiceSpecModal">版本差異說明</button>
                 <button type="button" class="btn btn-outline-secondary ms-1" onclick="practiceReset()">重設練習資料</button>
             </div>
-            <div id="practiceLiveStatus" class="practice-status-strip"></div>
         </div>
-        <div class="small text-muted">Copyright© 2025 National Chengchi University All Rights Reserved.（本頁為非官方封測參考模擬器，資料皆為虛構）</div>
+        <div class="small text-muted practice-footer-copyright">Copyright© 2025 National Chengchi University All Rights Reserved.（本頁為非官方封測參考模擬器，資料皆為虛構）</div>
     </footer>
 
     <!-- Bootstrap v5.3.3 -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script src="../Scripts/data/courses.js"></script>
-    <script src="../Scripts/simulator-config.js"></script>
-    <script src="../Scripts/data/data.js"></script>
-    <script src="../Scripts/mock-server.js"></script>
+    <script src="../Scripts/simulator-config.js?v=1.3"></script>
+    <script src="../Scripts/data/data.js?v=1.3"></script>
+    <script src="../Scripts/mock-server.js?v=1.3"></script>
     <script src="../Scripts/RegCoursePartialViewScript.js"></script>
     <script src="../Scripts/RegCourseMainScript.js"></script>
-    <script src="../Scripts/practice-ui.js"></script>
+    <script src="../Scripts/practice-ui.js?v=1.3"></script>
 
     <script type="text/javascript">
 

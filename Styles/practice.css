@@ -302,3 +302,79 @@ body {
   font-size: 0.8rem;
   padding: 0.12rem 0.55rem;
 }
+
+/* 固定頁尾收合（手機友善） */
+.footer.is-footer-collapsed #practiceFooterControls {
+  display: none;
+}
+.footer.is-footer-collapsed .practice-footer-copyright {
+  display: none;
+}
+.footer.is-footer-collapsed {
+  padding: 6px 10px;
+}
+
+/* 課表待加簽／待退課衝堂預覽 */
+.stl-legend {
+  display: inline-block;
+  font-size: 0.76rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.stl-legend-enrolled { background: #e9f5f8; border: 1px solid #9bd1de; color: #0c5460; }
+.stl-legend-dropping { background: #fff8e1; border: 1px dashed #e0a800; color: #7a5800; }
+.stl-legend-pending { background: #eff6ff; border: 1px dashed #3b82f6; color: #1d4ed8; }
+.stl-legend-conflict { background: #fef2f2; border: 1px solid #dc3545; color: #991b1b; }
+
+.stl-cell-has-conflict {
+  background: #fff5f5 !important;
+}
+.stl-cell-item {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  padding: 0.25rem 0.35rem;
+  border-radius: 0.3rem;
+  margin-bottom: 0.25rem;
+}
+.stl-cell-item:last-child {
+  margin-bottom: 0;
+}
+.stl-enrolled {
+  background: #e9f5f8;
+  border: 1px solid #b6e0ea;
+}
+.stl-conflict-base {
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+}
+.stl-dropping {
+  background: #fff8e1;
+  border: 1px dashed #e0a800;
+  color: #6c5700;
+  text-decoration: line-through;
+}
+.stl-pending {
+  background: #eff6ff;
+  border: 1px dashed #3b82f6;
+  color: #1e40af;
+}
+.stl-conflict {
+  background: #fee2e2;
+  border: 1px solid #dc3545;
+  color: #991b1b;
+  font-weight: 600;
+}
+
+/* 一鍵情境包卡片 */
+.practice-preset-card {
+  border: 1px solid #dee2e6;
+  border-left: 4px solid #0d6efd;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0.85rem 1rem;
+}
+.practice-preset-card.is-trap {
+  border-left-color: #dc3545;
+}
+
