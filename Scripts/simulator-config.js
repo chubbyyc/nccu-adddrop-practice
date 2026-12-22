@@ -38,7 +38,7 @@
     fullDemoCodes: ['002348001', '032002021'],
 
     meta: {
-      version: 'v1.3（封測參考版・完整互動演練）',
+      version: 'v1.4（封測參考版・完整互動演練）',
       betaDate: '2026/12/18',
       manualRef: '教務處〈115-2起加退選與加簽暨退課雙系統作業辦理期間及操作說明〉2026.12.16 v1',
       courseDataRef: '教務處課程測試資料（115.10.29，共 164 門課）＋ 13 門規則示範課（標記「規則示範」）',
@@ -54,6 +54,7 @@
       changeLimit: 6,
       gradChangeLimit: 4,
       registerLimit: 10,
+      selectingWaitingLimit: 50,
       sameCourseLimit: 3,
     },
 
@@ -72,6 +73,7 @@
 
       // --- 確認視窗與檢核訊息 ---
       CONFIRM_CLASH_ALERT: { text: '您有衝堂科目，請先將您的衝堂科目退選再重新按下確認', status: 'confirmed' },
+      CREDIT_UNDER_INVALID: { text: '低於學分下限，本學期修課之學分成績皆不採計。', status: 'inferred' },
       CREDIT_UNDER: { text: '低於學分下限。', status: 'confirmed' },
       CREDIT_OK: { text: '未低於學分下限。', status: 'confirmed' },
       PENDING_CONFLICT_SUBJECT_REASON: { text: '科目衝堂（依科目名稱、必選修、學分或特殊課程規則）', status: 'confirmed' },

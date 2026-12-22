@@ -253,6 +253,158 @@ async function main() {
     assert.strictEqual(clashFn('002348001', '206050002', catalog), null);
   });
 
+  await test('v1.4: confirm selected results reflects persisted credits and under-credit warning', async () => {
+    P.reset();
+    const normal = await (await api('confirmCourseSelected')).json();
+    assert.strictEqual(normal.success, true);
+    assert.strictEqual(normal.alertTag, '1');
+    assert(normal.alertMessage.includes(`${P.get().selected.length} 門課`));
+    assert(normal.alertMessage.includes(`${P.totalCredits()} 學分`));
+    assert(!normal.alertMessage.includes('皆不採計'));
+    const state = P.get();
+    state.selected = [];
+    ctx._storage[ctx.SIMULATOR_CONFIG.storageKey] = JSON.stringify(state);
+    const low = await (await api('confirmCourseSelected')).json();
+    assert(low.alertMessage.includes('0 門課，共 0 學分'));
+    assert(low.alertMessage.includes('本學期修課之學分成績皆不採計'));
+  });
+
+  await test('v1.4: batch import replaces, deduplicates, validates, and respects stage and shared 50 cap', async () => {
+    P.reset();
+    const key = ctx.SIMULATOR_CONFIG.storageKey;
+    const form = value => new ctx.FormData({ cslAddBatchTB: value });
+    const blocked = await (await api('addBatchCourseSelectingList', form('002348001'))).json();
+    assert(blocked.alertMessage.includes('併行'));
+    assert.strictEqual(P.get().csl.length, 0);
+    P.setStage('overlap');
+    let state = P.get();
+    const available = Object.keys(catalog).filter(code => !catalog[code].ended && !state.selected.some(s => s.code === code));
+    const ended = Object.keys(catalog).find(code => catalog[code].ended);
+    const [waiting, first, second, old] = available;
+    state.wl = [{ code: waiting, reserve: true, note: '保留候補' }];
+    state.csl = [{ code: old, reserve: true, note: '舊登記' }];
+    ctx._storage[key] = JSON.stringify(state);
+    const imported = await (await api('addBatchCourseSelectingList', form(
+      `${first}, ${second}\n${first}，${waiting}\t${state.selected[0].code} ${ended} 999999999 123 bad`
+    ))).json();
+    assert.strictEqual(imported.alertTag, '1');
+    assert(imported.alertMessage.includes('匯入 2 門，略過 7 筆'), imported.alertMessage);
+    assert.strictEqual(P.get().csl.map(x => x.code).join(','), [first, second].join(','));
+    assert.strictEqual(P.get().wl[0].note, '保留候補');
+    assert(P.get().csl.every(x => x.reserve === false));
+    const before = JSON.stringify(P.get().csl);
+    await api('addBatchCourseSelectingList', form('  \n '));
+    assert.strictEqual(JSON.stringify(P.get().csl), before);
+    await api('addBatchCourseSelectingList', form(available.join(' ')));
+    assert.strictEqual(P.get().csl.length + P.get().wl.length, 50);
+    assert.strictEqual(new Set(P.get().csl.map(x => x.code)).size, 49);
+    await api('addBatchCourseSelectingList', form('bad'));
+    assert.strictEqual(P.get().csl.length, 0);
+    assert.strictEqual(P.get().wl.length, 1);
+  });
+
+  await test('v1.4: csl ranks use original row IDs across dragging, deletion, reserves, and missing fields', async () => {
+    P.reset();
+    P.setStage('overlap');
+    const codes = ['002348001', '032002021', '101067011'];
+    for (const code of codes) await api('addCourseSelectingList', new ctx.FormData({ cslAddTB: code }));
+    const html = await (await api('_CourseSelectingList')).text();
+    assert(html.includes('<tbody id="cslSortable">') && html.includes('<tr data-id="3">'));
+    await api('saveCourseSelectingList', new ctx.FormData({
+      cslSeqDDL1: '3', cslSeqDDL2: '1', cslSeqDDL3: '2', cslReserveCB: codes[2],
+    }));
+    assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[1], codes[2], codes[0]].join(','));
+    assert.strictEqual(P.get().csl[1].reserve, true);
+    await api('saveCourseSelectingList', new ctx.FormData({
+      cslSeqDDL1: '3', cslSeqDDL2: '2', cslSeqDDL3: '1', cslDelCB: codes[2], cslReserveCB: codes[0],
+    }));
+    assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[0], codes[1]].join(','));
+    assert.strictEqual(P.get().csl[0].reserve, true);
+    await api('saveCourseSelectingList', new ctx.FormData({ cslSeqDDL1: '-1', cslSeqDDL2: 'NaN' }));
+    assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[0], codes[1]].join(','));
+  });
+
+  await test('v1.4: full allocation preserves old course and applications until a seat is released', () => {
+    P.loadPreset('overlap-swap-ready');
+    const state = P.get();
+    state.fullCourses.push('101067011'); // 一般課也必須遵守額滿狀態
+    ctx._storage[ctx.SIMULATOR_CONFIG.storageKey] = JSON.stringify(state);
+    const result = P.runAllocation();
+    assert.strictEqual(result.enrolled.length, 0);
+    assert.strictEqual(result.blocked.length, 1);
+    let saved = P.get();
+    assert(saved.selected.some(s => s.code === '101067021'));
+    assert.strictEqual(saved.cal.length, state.cal.length);
+    assert.strictEqual(saved.cdl.length, state.cdl.length);
+    assert(saved.wl.some(s => s.code === '101067011'));
+    assert(saved.fdl.some(s => s.code === '101067011' && s.how.includes('額滿')));
+    assert.strictEqual(P.runAllocation().enrolled.length, 0);
+    saved = P.get();
+    assert.strictEqual(saved.wl.length, 1);
+    saved.fullCourses = saved.fullCourses.filter(code => code !== '101067011');
+    ctx._storage[ctx.SIMULATOR_CONFIG.storageKey] = JSON.stringify(saved);
+    assert.strictEqual(P.runAllocation().enrolled.length, 1);
+    assert.strictEqual(P.get().wl.length, 0);
+  });
+
+  await test('v1.4: save selected retries approved adds, persists before event, and warns after final credits', async () => {
+    P.loadPreset('swap-retry');
+    let state = P.get();
+    const form = {};
+    state.selected.forEach((s, i) => { form['csReserveCB' + (i + 1)] = 'true'; });
+    const row = state.selected.findIndex(s => s.code === '101067021') + 1;
+    form['csDropCB' + row] = 'true';
+    ctx._events.length = 0;
+    const result = await (await api('saveCoursesSelected', new ctx.FormData(form))).json();
+    assert(result.alertMessage.includes('已退選'));
+    const event = ctx._events.find(e => e.type === 'practice:autoretried');
+    assert(event && event.persisted.cal.some(r => r.code === '101067011' && r.confirm === '課程已成功加簽'));
+    assert(!event.persisted.selected.some(s => s.code === '101067021'));
+    assert.strictEqual(event.persisted.cdl.length, 0);
+    P.loadPreset('quota-and-under-credit');
+    state = P.get();
+    const dropRow = state.selected.findIndex(s => s.code === '101066001') + 1;
+    const low = await (await api('saveCoursesSelected', new ctx.FormData({ ['csDropCB' + dropRow]: 'true' }))).json();
+    assert(low.alertMessage.includes('本學期修課之學分成績皆不採計'));
+  });
+
+  await test('v1.4: Qry renders all list badges and updates on storage, including reset and corrupt data', () => {
+    const elements = {};
+    const listeners = {};
+    const element = id => elements[id] || (elements[id] = { value: '', textContent: '', innerHTML: '', addEventListener() {} });
+    const qry = {
+      window: null, console, Set, INITIAL_SELECTED: [{ code: '101066001' }],
+      COURSE_CATALOG: catalog, DAYS: [], PERIODS: [],
+      bootstrap: { Modal: class {} },
+      document: { getElementById: element, querySelectorAll: () => [] },
+      localStorage: ctx.localStorage,
+      SIMULATOR_CONFIG: ctx.SIMULATOR_CONFIG,
+      addEventListener: (name, fn) => { listeners[name] = fn; },
+    };
+    qry.window = qry;
+    vm.createContext(qry);
+    const scripts = [...read('Qry/index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.strictEqual(scripts.length, 1);
+    ctx.localStorage.setItem(ctx.SIMULATOR_CONFIG.storageKey, JSON.stringify({
+      selected: [{ code: '101066001' }], cal: [{ code: '101067011' }], cdl: [{ code: '101066001' }],
+    }));
+    vm.runInContext(scripts[0][1], qry);
+    const row = code => element('rows').innerHTML.split('<tr>').find(s => s.includes('<div>' + code + '</div>'));
+    assert(row('101066001').includes('已選上') && row('101066001').includes('已在退課清單'));
+    assert(row('101067011').includes('已在加簽清單'));
+    ctx.localStorage.setItem(ctx.SIMULATOR_CONFIG.storageKey, JSON.stringify({ selected: [], cal: [], cdl: [] }));
+    listeners.storage({ key: ctx.SIMULATOR_CONFIG.storageKey });
+    assert(!element('rows').innerHTML.includes('已選上'));
+    assert(!element('rows').innerHTML.includes('已在加簽清單'));
+    assert(!element('rows').innerHTML.includes('已在退課清單'));
+    ctx.localStorage.removeItem(ctx.SIMULATOR_CONFIG.storageKey);
+    listeners.storage({ key: null });
+    assert(row('101066001').includes('已選上'));
+    ctx.localStorage.setItem(ctx.SIMULATOR_CONFIG.storageKey, '{');
+    listeners.pageshow();
+    assert(row('101066001').includes('已選上'));
+  });
+
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);
 }
 

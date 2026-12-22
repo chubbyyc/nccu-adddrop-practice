@@ -22,6 +22,7 @@
   };
 
   const msg = (key, fallback) => (CFG.messages && CFG.messages[key] && CFG.messages[key].text) || fallback;
+  const SELECTING_WAITING_LIMIT = (CFG.rules && CFG.rules.selectingWaitingLimit) || 50;
   const SEMESTER = (CFG.meta && CFG.meta.semester) || '115 學年第 2 學期';
 
   // 教師核定結果與確認欄位文字 [說明]
@@ -547,6 +548,16 @@
   const ok = msgText => (msgText ? { success: true, alertTag: '1', alertMessage: msgText } : { success: true, alertTag: '0' });
   const label = code => `${code} ${C(code).name}`;
 
+  const lowCreditWarning = () => totalCredits() < CREDIT_MIN
+    ? msg('CREDIT_UNDER_INVALID', '低於學分下限，本學期修課之學分成績皆不採計。') : '';
+
+  function confirmCourseSelected() {
+    const lines = [`【${SEMESTER} 選課結果】`, `目前已選上 ${S.selected.length} 門課，共 ${totalCredits()} 學分。`];
+    const warning = lowCreditWarning();
+    if (warning) lines.push(warning);
+    return ok(lines.join('\n'));
+  }
+
   function saveCoursesSelected(fd) {
     const blocked = [];
     const dropped = [];
@@ -572,8 +583,11 @@
       S.selected = S.selected.filter(s => !dropCodes.has(s.code));
       if (typeof loadedViews !== 'undefined') loadedViews.cdl = false;
     }
+    const retried = dropped.length ? retryAutoAdds() : [];
     save();
+    emitAutoRetried(retried);
     const notes = [];
+    if (dropped.length && lowCreditWarning()) notes.push(lowCreditWarning());
     if (blocked.length) notes.push(`以下科目設定不得退選，請改至「退課清單」申請：${blocked.join('、')}`);
     if (dropped.length) notes.push(`已退選：${dropped.map(s => label(s.code)).join('、')}。`);
     return notes.length ? ok(notes.join('\n')) : ok('已儲存選課清單設定。');
@@ -588,18 +602,51 @@
     if (isSelected(code)) return ok(`${label(code)} --> ${msg('ALREADY_SELECTED', '此科目已在您的選課清單中。')}`);
     if (c.ended) return ok(`${label(code)} --> 課程已結束，無法加入登記清單。`);
     if (S.csl.some(x => x.code === code) || S.wl.some(x => x.code === code)) return ok(`${label(code)} --> 此科目已在您的登記清單或遞補清單中。`);
-    if (S.csl.length + S.wl.length >= 50) return ok(`${label(code)} --> 遞補科目＋登記科目合計已達 50 科上限。`);
+    if (S.csl.length + S.wl.length >= SELECTING_WAITING_LIMIT) return ok(`${label(code)} --> 遞補科目＋登記科目合計已達 ${SELECTING_WAITING_LIMIT} 科上限。`);
     S.csl.push({ code, reserve: false, note: '' });
     if (alsoTrack && !S.tl.includes(code)) S.tl.push(code);
     save();
     return ok();
   }
 
+  function addBatchToCsl(fd) {
+    if (S.stage !== 'overlap') return ok('請先切換到「0 併行(第4-6天)」階段再操作登記清單。');
+    const tokens = String(fd.get('cslAddBatchTB') || '').trim().split(/[\s,，]+/).filter(Boolean);
+    if (!tokens.length) return ok('請輸入完整科目代碼（九碼）。');
+    const next = [];
+    const seen = new Set();
+    const skipped = [];
+    const capacity = Math.max(0, SELECTING_WAITING_LIMIT - S.wl.length);
+    tokens.forEach(code => {
+      let reason = '';
+      if (!/^\d{9}$/.test(code)) reason = '科號須為九碼數字';
+      else if (!C(code)) reason = msg('COURSE_NOT_FOUND', '查無此科目代碼。');
+      else if (seen.has(code)) reason = '重複科號';
+      else if (isSelected(code)) reason = '已選上';
+      else if (C(code).ended) reason = '課程已結束';
+      else if (S.wl.some(x => x.code === code)) reason = '已在遞補清單';
+      else if (next.length >= capacity) reason = `遞補科目＋登記科目合計已達 ${SELECTING_WAITING_LIMIT} 科上限`;
+      seen.add(code);
+      if (reason) skipped.push(`${code}（${reason}）`);
+      else next.push({ code, reserve: false, note: '' });
+    });
+    S.csl = next;
+    save();
+    return ok(`已取代登記清單：匯入 ${next.length} 門，略過 ${skipped.length} 筆；遞補清單 ${S.wl.length} 門。` +
+      (skipped.length ? `\n略過：${skipped.join('、')}` : ''));
+  }
+
   function saveCsl(fd) {
-    const del = fd.getAll('cslDelCB').map(String);
+    const del = new Set(fd.getAll('cslDelCB').map(String));
     const reserves = new Set(fd.getAll('cslReserveCB').map(String));
-    S.csl = S.csl.filter(item => !del.includes(item.code));
-    S.csl.forEach(item => { item.reserve = reserves.has(item.code); });
+    // 欄位尾碼對應拖曳前的 data-id，欄位值才是新的志願序；刪除前先建立對照。
+    S.csl = S.csl.map((item, i) => {
+      const value = String(fd.get('cslSeqDDL' + (i + 1)) || '').trim();
+      const rank = /^\d+$/.test(value) ? Number(value) : 0;
+      return { item, rank: rank >= 1 && rank <= S.csl.length ? rank : i + 1, index: i };
+    }).filter(({ item }) => !del.has(item.code))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map(({ item }) => ({ ...item, reserve: reserves.has(item.code) }));
     save();
     return ok();
   }
@@ -686,6 +733,12 @@
 
     queue.forEach(item => {
       if (isSelected(item.code)) return;
+      if (S.fullCourses.includes(item.code)) {
+        addFdl(item.code, item.from === 'wl' ? '遞補清單' : '登記清單', '系統處理', '課程人數已額滿，未分發上');
+        nextWl.push({ code: item.code, reserve: Boolean(item.reserve), note: '課程人數已額滿，留待下梯次遞補' });
+        blocked.push(label(item.code) + '（課程人數已額滿）');
+        return;
+      }
       const hits = clashesWithSelectedAll(item.code);
       const reservedHit = hits.find(s => s.reserve !== false);
       if (reservedHit) {
@@ -883,10 +936,12 @@
     getRegisterListCount: () => ({ success: true, total: S.csl.length }),
     LogoutOldUser: () => ({ success: true }),
     checkCoursesSelected: auditCoursesSelected,
+    confirmCourseSelected,
     _CoursesSelected: csView,
     saveCoursesSelected,
     _CourseSelectingList: cslView,
     addCourseSelectingList: addToCsl,
+    addBatchCourseSelectingList: addBatchToCsl,
     saveCourseSelectingList: saveCsl,
     _WaitingList: wlView,
     saveWaitingList: saveWl,
