@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <link rel="stylesheet" href="../Styles/style.css">
     <link rel="stylesheet" href="../Styles/table.css">
-    <link rel="stylesheet" href="../Styles/practice.css?v=1.4">
+    <link rel="stylesheet" href="../Styles/practice.css?v=1.4.1">
 </head>
 <body>
     <nav class="navbar navbar-dark nav-bg px-5">
@@ -92,9 +92,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="../Scripts/data/courses.js"></script>
-    <script src="../Scripts/simulator-config.js?v=1.4"></script>
-    <script src="../Scripts/data/data.js?v=1.4"></script>
-    <script src="../Scripts/practice-ui.js?v=1.4"></script>
+    <script src="../Scripts/simulator-config.js?v=1.4.1"></script>
+    <script src="../Scripts/data/data.js?v=1.4.1"></script>
+    <script src="../Scripts/practice-ui.js?v=1.4.1"></script>
     <script>
         var CFG = window.SIMULATOR_CONFIG || {};
         var STORE_KEY = CFG.storageKey || 'nccu-adddrop-practice-v3';
@@ -118,7 +118,7 @@
                 return new Set(list.filter(function (s) { return s && typeof s.code === 'string'; })
                     .map(function (s) { return s.code; }));
             }
-            return { selected: codes('selected', INITIAL_SELECTED), cal: codes('cal'), cdl: codes('cdl') };
+            return { selected: codes('selected', INITIAL_SELECTED), cal: codes('cal'), cdl: codes('cdl'), csl: codes('csl'), wl: codes('wl') };
         }
 
         function getClashesWithSelected(code, selectedSet) {
@@ -179,6 +179,10 @@
                     '<td class="text-nowrap">' +
                         '<div>' + esc(code) + '</div>' +
                         '<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small" data-copy-code="' + esc(code) + '"><i class="fa-regular fa-copy me-1"></i>複製</button>' +
+                        (!c.ended && !selectedSet.has(code) && !state.cal.has(code)
+                            ? '<a class="d-block small" href="../Main/RegSub.html?fillCal=' + esc(code) + '">帶入加簽</a>' : '') +
+                        (!c.ended && !selectedSet.has(code) && !state.csl.has(code) && !state.wl.has(code)
+                            ? '<a class="d-block small" href="../Main/RegSub.html?fillCsl=' + esc(code) + '">帶入登記</a>' : '') +
                     '</td>' +
                     '<td>' + esc(c.name) + '</td>' +
                     '<td class="text-nowrap">' + esc(c.teacher) + '</td>' +

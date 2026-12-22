@@ -735,13 +735,13 @@
       if (confirm('操作「登記清單」需在「0 併行(第4-6天)」階段，要立即切換並重新載入嗎？')) {
         window.practiceSetStage('overlap');
       }
-      return;
+      return false;
     }
     if ((kind === 'cal' || kind === 'cdl') && S && S.stage !== 'register' && S.stage !== 'overlap') {
       if (confirm('目前不在登記或併行階段，要立即切換到「1 登記」階段並重新載入嗎？')) {
         window.practiceSetStage('register');
       }
-      return;
+      return false;
     }
     const tabBtn = document.getElementById(kind + 'LoadBtn');
     if (tabBtn) tabBtn.click();
@@ -764,7 +764,32 @@
       tb.focus();
     }
     const targetName = kind === 'csl' ? '登記' : kind === 'cal' ? '加簽' : '退課';
-    showToast(`已填入 ${code}`, `請點擊「加入我的${targetName}清單」。`, 'info');
+    showToast(`已填入 ${code}`, `${kind === 'cal' && !reason ? '請填寫理由，' : ''}請點擊「加入我的${targetName}清單」。`, 'info');
+    return Boolean(tb);
+  }
+
+  // 等官方初始化選課階段／預設分頁完成後帶入；切換階段重載時保留 query。
+  function initQueryFill() {
+    if (!isRegSubPage()) return;
+    const url = new URL(window.location.href);
+    const values = [...url.searchParams.getAll('fillCal'), ...url.searchParams.getAll('fillCsl')];
+    if (!values.length) return;
+    const kind = url.searchParams.has('fillCal') ? 'cal' : 'csl';
+    const code = values[0];
+    const clearQuery = () => {
+      url.searchParams.delete('fillCal');
+      url.searchParams.delete('fillCsl');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    };
+    if (values.length !== 1 || !/^\d{9}$/.test(code) || !window.PracticeStore || !window.PracticeStore.course(code)) {
+      clearQuery();
+      showToast('無法帶入科號', '請從課程查詢頁選擇一門有效課程。', 'warning');
+      return;
+    }
+    if (typeof loadCourseAndRole !== 'function') return;
+    loadCourseAndRole(() => {
+      if (handleOneClickFill(kind, code, '')) clearQuery();
+    });
   }
 
   // ---------------- 即時狀態列（頁尾）與任務進度同步 ----------------
@@ -882,6 +907,7 @@
     syncQuotaNotice();
     refreshLiveState();
     initFooterToggle();
+    initQueryFill();
 
     window.addEventListener('practice:updated', refreshLiveState);
     window.addEventListener('storage', refreshLiveState);
@@ -896,5 +922,5 @@
     });
   });
 
-  window.PracticeUI = { refresh: refreshLiveState, showToast, syncFooterOffset };
+  window.PracticeUI = { initQueryFill, refresh: refreshLiveState, showToast, syncFooterOffset };
 })();

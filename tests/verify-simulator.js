@@ -392,6 +392,11 @@ async function main() {
     const row = code => element('rows').innerHTML.split('<tr>').find(s => s.includes('<div>' + code + '</div>'));
     assert(row('101066001').includes('已選上') && row('101066001').includes('已在退課清單'));
     assert(row('101067011').includes('已在加簽清單'));
+    assert(!row('101067011').includes('?fillCal='));
+    assert(row('101067011').includes('?fillCsl=101067011'));
+    assert(!row('101066001').includes('?fillCal=') && !row('101066001').includes('?fillCsl='));
+    const ended = Object.keys(catalog).find(code => catalog[code].ended);
+    assert(!row(ended).includes('?fillCal=') && !row(ended).includes('?fillCsl='));
     ctx.localStorage.setItem(ctx.SIMULATOR_CONFIG.storageKey, JSON.stringify({ selected: [], cal: [], cdl: [] }));
     listeners.storage({ key: ctx.SIMULATOR_CONFIG.storageKey });
     assert(!element('rows').innerHTML.includes('已選上'));
@@ -403,6 +408,69 @@ async function main() {
     ctx.localStorage.setItem(ctx.SIMULATOR_CONFIG.storageKey, '{');
     listeners.pageshow();
     assert(row('101066001').includes('已選上'));
+  });
+
+  await test('v1.4: query fill waits for initialization, preserves reload intent, and never submits', () => {
+    const els = {};
+    let clicks = 0;
+    let stage = 'register';
+    let accepted = false;
+    let switched = '';
+    let callback;
+    const ui = {
+      URL, Set, console,
+      location: { href: 'https://example.test/nccu/Main/RegSub.html?keep=yes&fillCal=206057001#form' },
+      history: { state: { test: true }, replaceState(state, _, path) { this.path = path; } },
+      document: { getElementById: id => els[id] || null, addEventListener() {} },
+      confirm: () => accepted,
+      loadCourseAndRole: fn => { callback = fn; },
+      practiceSetStage: value => { switched = value; },
+      PracticeStore: { get: () => ({ stage }), course: code => catalog[code] },
+    };
+    ui.window = ui;
+    ['calForm', 'cdlForm', 'calAddTB', 'calAddReasonTB', 'cslAddTB', 'cslAddCB'].forEach(id => {
+      els[id] = { value: '', checked: false, scrollIntoView() {}, focus() {} };
+    });
+    els.calLoadBtn = els.cslLoadBtn = { click() { clicks++; } };
+    vm.createContext(ui);
+    vm.runInContext(read('Scripts/practice-ui.js'), ui);
+    ui.PracticeUI.initQueryFill();
+    assert.strictEqual(els.calAddTB.value, '');
+    assert.strictEqual(clicks, 0);
+    callback();
+    assert.strictEqual(els.calAddTB.value, '206057001');
+    assert.strictEqual(els.calAddReasonTB.value, '');
+    assert.strictEqual(clicks, 1); // 只點擊分頁，沒有送出表單
+    assert.strictEqual(ui.history.path, '/nccu/Main/RegSub.html?keep=yes#form');
+
+    ui.location.href = 'https://example.test/nccu/Main/RegSub.html?fillCsl=101067011';
+    ui.history.path = undefined;
+    ui.PracticeUI.initQueryFill();
+    callback(); // 拒絕切換，保留 URL 供稍後重試
+    assert.strictEqual(els.cslAddTB.value, '');
+    assert.strictEqual(ui.history.path, undefined);
+    assert.strictEqual(switched, '');
+    accepted = true;
+    ui.PracticeUI.initQueryFill();
+    callback();
+    assert.strictEqual(switched, 'overlap');
+    assert.strictEqual(ui.history.path, undefined);
+    stage = 'overlap';
+    ui.PracticeUI.initQueryFill();
+    callback();
+    assert.strictEqual(els.cslAddTB.value, '101067011');
+    assert.strictEqual(els.cslAddCB.checked, true);
+    assert.strictEqual(ui.history.path, '/nccu/Main/RegSub.html');
+
+    for (const query of ['fillCal=bad', 'fillCal=999999999', 'fillCal=206057001&fillCsl=101067011', 'fillCal=206057001&fillCal=101067011']) {
+      ui.location.href = 'https://example.test/nccu/Main/RegSub.html?' + query;
+      callback = null;
+      const beforeClicks = clicks;
+      ui.PracticeUI.initQueryFill();
+      assert.strictEqual(callback, null);
+      assert.strictEqual(clicks, beforeClicks);
+      assert.strictEqual(ui.history.path, '/nccu/Main/RegSub.html');
+    }
   });
 
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);

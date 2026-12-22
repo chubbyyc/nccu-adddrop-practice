@@ -9,8 +9,8 @@
   - **未經使用者明確指示前，絕對不要 push 或發 PR 至上游 `miketsao0106/nccu-adddrop-practice`。**
 - **目前版本**：`v1.4（封測參考版・完整互動演練）`
   - 已合併 PR #1、PR #2、PR #3（全部在 `chubbyyc/nccu-adddrop-practice`）
-  - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 本次僅本機驗證
-  - 自動化驗證套件（`tests/verify-simulator.js`）：`20 / 20 PASS`（本機；本次尚未推送，CI 待推送後驗證）
+  - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 已建立 PR #4，最新結果請見 PR 檢查
+  - 自動化驗證套件（`tests/verify-simulator.js`）：`21 / 21 PASS`（本機）
 
 ## 2. 不可違反的邊界與慣例
 1. **官方原始檔案維持 0 diff**：**絕對不要修改**以下三個檔案（維持與 `upstream/main` 完全一致）：
@@ -31,11 +31,11 @@
 | `Scripts/mock-server.js` | 攔截 `/RegCourseMVCD/Main/*` 的 `fetch` 請求；實作 `localStorage` 狀態、四階段流程、併行遞補分發、自動重試、教師審核／預覽／撤銷重審、5 組一鍵情境包、課表衝堂預覽、`auditCoursesSelected` |
 | `Scripts/practice-ui.js` | 全站非官方聲明橫幅、`版本差異說明` 彈窗、`練習引導 & 衝堂對照表` 抽屜（含 `一鍵情境包` 分頁、9 任務、4×3 對照表、三階段時程）、頁尾收合與 `ResizeObserver` 留白同步 |
 | `Styles/practice.css` | 練習版附加樣式（橫幅、對照表、課表衝堂覆蓋層、情境包卡片、頁尾收合） |
-| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4`） |
-| `Home/Index.html` | 登入頁（非官方警告框＋`?v=1.4`） |
+| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.1`） |
+| `Home/Index.html` | 登入頁（非官方警告框＋`?v=1.4.1`） |
 | `Teacher/index.html` | 教師審核示意頁（批次同意／不同意、核定預覽、`撤銷重審`、1280px 無水平裁切） |
 | `Qry/index.html` | 課程查詢頁（`⋯` 雙語選課設定彈窗、示範課篩選、`與課表衝堂` 紅標與 `不與課表衝堂` 篩選） |
-| `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（20 項測試） |
+| `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（21 項測試） |
 | `.github/workflows/verify.yml` | push / PR 至 `main` 時逐檔 `node --check` 並執行測試 |
 
 ## 4. 後續待辦清單（v1.4+）
@@ -45,9 +45,9 @@
 2. `addBatchCourseSelectingList`：以空白／逗號（含全形）／換行解析九碼科號並取代 `S.csl`。略過格式錯誤、查無科號、重複、已選上、已結束、已在遞補清單及超過合計上限的項目；空白輸入不清空清單，全數無效的非空輸入會取代為空清單。上限集中於 `rules.selectingWaitingLimit`（50）。
 3. `saveCsl`：依原始列 ID 對應 `cslSeqDDL1..N`，保存新的志願序，同時支援刪除與保留設定。
 4. `runAllocation`：額滿時移入 `S.wl`、寫入 `S.fdl`，保留原課與加退課申請；自行退選後先重試加簽，再儲存、派送事件並依最終學分警告。學生端同步更新加簽／退課分頁。
-5. Qry：依本機狀態顯示已選上／已在加簽清單／已在退課清單，支援 storage、pageshow 與本頁更新事件。選做的 URL 快捷帶入尚未實作。
+5. Qry：依本機狀態顯示已選上／已在加簽清單／已在退課清單，支援 storage、pageshow 與本頁更新事件。已提供「帶入加簽／帶入登記」連結：以 `fillCal`／`fillCsl` query 帶入學生端，等待階段初始化後切換分頁並填入科號；需要切換階段時，重載後保留待填科號。成功帶入後移除 query，不自動送出申請。
 
-已新增 6 項回歸測試，總計 20 項。本次三個官方原始檔與 `upstream/main` 完全一致；HTML 自訂資源快取參數已升至 `?v=1.4`。本次未 push、未發 PR、未部署；倉庫／線上既有部署資訊仍以遠端為準。
+已新增 7 項回歸測試，總計 21 項。本次三個官方原始檔與 `upstream/main` 完全一致；HTML 自訂資源快取參數已升至 `?v=1.4.1`。目前工作分支為 `codex/v1.4-p0`，變更持續推送至 Fork 的 [PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4)。尚未合併或部署；未向 upstream 推送或發 PR。使用者已要求後續完成的工作一律推送至 PR，供跨電腦接續。
 
 ### P1：加值體驗（選做）
 - **自訂初始課表匯入**：貼上多筆 9 碼科號覆寫預設 `INITIAL_SELECTED`，讓學生用自己的真實課表演練衝堂與學分上下限。
