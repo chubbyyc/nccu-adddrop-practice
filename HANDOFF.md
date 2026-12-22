@@ -82,10 +82,14 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 - `wlView`／`saveWl` 使用與選課、登記清單相同的快照檢查，避免舊表單將另一分頁剛儲存的 reserve 勾選清空。
 - 新增 Node 回歸與兩個學生分頁實際勾選／儲存的瀏覽器流程；目前核心 36 項、瀏覽器 7 組，快取版本 `?v=1.4.6`。
 
-### P2：封測 → 正式版同步與上游 PR
+### P2：封測 → 正式版同步與發布
+
+詳見 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)。P0／P1 已完成，剩餘為 Fork PR 合併、合併後 Pages 驗證，以及需要新版官方依據的正式資料核對。
+- 新 Excel 先轉成 `.local-preview/` 獨立輸出，不覆寫受保護的 courses.js；預覽檔不提交 Git。
 - 正式系統上線後，逐項核對 `Scripts/simulator-config.js` 內的 `meta`、`rules`、`fullDemoCodes` 以及標記 `status: 'inferred'` 的 `messages`；若有新版課程 Excel，可執行：
   ```bash
-  uv run --with openpyxl python tools/build_courses.py 新的測試資料.xlsx
+  mkdir -p .local-preview
+uv run --with openpyxl python tools/build_courses.py 新的測試資料.xlsx .local-preview/courses-preview.js
   ```
 - 等使用者確認或與學生會對齊後，再決定是否開 PR 回推 `miketsao0106/nccu-adddrop-practice`。
 

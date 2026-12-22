@@ -73,10 +73,15 @@ npm run test:browser
 
 ## 日後如何同步最終正式版？
 
+發布狀態、合併後驗證與正式資料待核對項目見 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)。
+
 電算中心更新正式版文字、規則上限或學期時，優先編輯 **`Scripts/simulator-config.js`**。教務處提供新版課程 Excel 時：
 ```bash
-uv run --with openpyxl python tools/build_courses.py 新的測試資料.xlsx
+mkdir -p .local-preview
+uv run --with openpyxl python tools/build_courses.py 新的測試資料.xlsx .local-preview/courses-preview.js
 ```
+
+上述指令僅產生獨立預覽；省略第二參數會覆寫受保護的 `Scripts/data/courses.js`，本分支不可使用。
 
 ## 致謝
 
