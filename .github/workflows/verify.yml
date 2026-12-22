@@ -16,8 +16,29 @@ jobs:
           node-version: '22'
       - name: Check JavaScript syntax
         run: |
-          for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js; do
+          for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js tests/verify-browser.js; do
             node --check "$f"
           done
       - name: Run simulator verification suite
         run: node tests/verify-simulator.js
+
+  browser:
+    # Match the OS supported by the pinned Playwright browser build.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run browser regression suite
+        run: npm run test:browser
+      - name: Upload browser failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failures
+          path: test-artifacts/
+          if-no-files-found: ignore

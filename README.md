@@ -1,4 +1,4 @@
-# 線上加退選練習網站（封測參考版・v1.3）
+# 線上加退選練習網站（封測參考版・v1.4）
 
 本專案 Fork 自政大學生會 [`miketsao0106/nccu-adddrop-practice`](https://github.com/miketsao0106/nccu-adddrop-practice)，讓同學在學校正式開放前，完整練習 115-2 新制「雙系統併行加退選」「線上加簽」與「線上退課」的操作。
 
@@ -7,7 +7,33 @@
 
 ---
 
-## 本次改版重點（v1.3）
+## 本次改版重點（v1.4）
+
+### v1.4 官方按鈕與併行邊緣補齊
+- **確認我的選課結果**：顯示已選門數與學分，低於 12 學分時明確提示「本學期修課之學分成績皆不採計」。
+- **批次匯入登記清單**：支援空白、逗號及換行分隔的九碼科號，取代登記清單、排除重複與不可匯入科目，與遞補清單合計最多 50 門。
+- **保存志願序**：拖曳排序可持久保存，並可同時刪除或調整保留設定。
+- **併行分發與自動重試**：額滿課程移入遞補清單並留下落選紀錄；自行退選後自動重試核定加簽，更新相關分頁並檢查最終學分。
+- **Qry 狀態聯動**：同步顯示已選上、已在加簽清單、已在退課清單，支援跨分頁與返回頁面更新，並可透過「帶入加簽／帶入登記」開啟學生端自動填入科號（申請仍須自行送出）。
+- **驗證**：零依賴測試擴充至 36 項，涵蓋匯入上限、排序、分發額滿、退選重試與 Qry 狀態。
+
+### v1.4 個人課表與防踩雷練習
+- **我的課表**：於學生端「練習引導 & 衝堂對照表 → 我的課表」貼上九碼科號，先檢查學分與衝堂，再套用為初始課表。無效或已結束科號會擋下整批套用，重複科號會合併；目前僅支援本站課程目錄，學分採練習版設定。
+- 套用會清除目前演練紀錄並回到登記階段；「重設練習」保留自訂起點，五組情境包使用固定課表，「還原網站預設課表」可清除自訂起點。
+- **2 分鐘小測驗**：同一抽屜新增 6 題快問快答，涵蓋兩頭空、自動重試、學分下限、優先保留、額滿候補及異動額度，作答後可看解析或重新挑戰。
+
+### v1.4 跨分頁一致性與瀏覽器驗證
+- **過期清單保護**：選課設定、登記志願序與遞補保留設定帶有清單快照；其他分頁改動科目、階段或學制後，舊表單會被拒絕，避免列序錯位造成誤退選或錯誤排序。
+- **跨分頁提示**：學生端偵測其他分頁更新後保留尚未送出的輸入，顯示「重新載入最新資料」提示；重新載入才同步清單與階段。
+- **瀏覽器回歸 CI**：加入 7 組 Playwright 測試，涵蓋個人課表、小測驗、手機排版、Qry 帶入與教師／學生跨分頁；測試用 Bootstrap 和圖示字型使用鎖定版本的本機套件，無須連線 CDN。
+
+### v1.4 撤銷重審與階段切換修正
+- 撤銷已完成的退課會還原原課順序、教室與保留設定，並回滾該次退課觸發的自動加簽與計數；後續若已有其他異動或重新審核，會拒絕不安全的回滾並提示原因。舊版完成退課紀錄若缺少完整還原資料，需重設練習後重演。
+- 確認加簽／退課僅在學生確認階段受理，登記刪除與併行分發也會驗證目前階段，避免舊分頁的延遲請求在切換階段後繼續異動課程。
+
+### v1.4 同梯次分發一致性
+- 併行階段以「練習版延伸工具」補顯批次匯入與志願序編輯，拖曳後可儲存並影響模擬分發。
+- 同一梯次已選上的較高順位科目會保留，後續衝堂志願留在遞補清單，避免「成功摘要列出兩門、最後只剩後一門」的不一致。此為單人模擬的推測規則，已列於版本差異說明；不代表全校真實點數／身分排序。
 
 ### v1.3 互動體驗與自動化品質
 - **一鍵情境包（`Main/RegSub.html` 引導抽屜「一鍵情境包」分頁）**：內建 5 套實戰 Preset（衝堂換班自動重試、超過 25 學分上限自動重試、高風險「兩頭空」陷阱、加簽 6 門上限＋低於 12 學分警告、雙系統併行換班就緒）。
@@ -29,18 +55,33 @@
 ## 本機驗證指令
 
 ```bash
-for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js; do
+for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js tests/verify-browser.js; do
   node --check "$f" || exit 1
 done
 node tests/verify-simulator.js
 ```
 
+核心 Node 測試仍不需要安裝套件。要執行瀏覽器回歸測試：
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:browser
+```
+
+瀏覽器測試會自行啟動僅供測試的本機伺服器，結束時關閉。Linux 若缺少瀏覽器系統套件，可使用 `npx playwright install --with-deps chromium`。若已有 Chromium，可設定 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定執行檔。失敗截圖放在 `test-artifacts/`，不提交 Git。
+
 ## 日後如何同步最終正式版？
+
+發布狀態、合併後驗證與正式資料待核對項目見 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)。
 
 電算中心更新正式版文字、規則上限或學期時，優先編輯 **`Scripts/simulator-config.js`**。教務處提供新版課程 Excel 時：
 ```bash
-uv run --with openpyxl python tools/build_courses.py 新的測試資料.xlsx
+mkdir -p .local-preview
+uv run --with openpyxl python tools/build_courses.py 新的測試資料.xlsx .local-preview/courses-preview.js
 ```
+
+上述指令僅產生獨立預覽；省略第二參數會覆寫受保護的 `Scripts/data/courses.js`，本分支不可使用。
 
 ## 致謝
 

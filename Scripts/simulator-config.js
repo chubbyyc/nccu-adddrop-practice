@@ -38,7 +38,7 @@
     fullDemoCodes: ['002348001', '032002021'],
 
     meta: {
-      version: 'v1.3（封測參考版・完整互動演練）',
+      version: 'v1.4（封測參考版・完整互動演練）',
       betaDate: '2026/12/18',
       manualRef: '教務處〈115-2起加退選與加簽暨退課雙系統作業辦理期間及操作說明〉2026.12.16 v1',
       courseDataRef: '教務處課程測試資料（115.10.29，共 164 門課）＋ 13 門規則示範課（標記「規則示範」）',
@@ -54,6 +54,7 @@
       changeLimit: 6,
       gradChangeLimit: 4,
       registerLimit: 10,
+      selectingWaitingLimit: 50,
       sameCourseLimit: 3,
     },
 
@@ -72,6 +73,7 @@
 
       // --- 確認視窗與檢核訊息 ---
       CONFIRM_CLASH_ALERT: { text: '您有衝堂科目，請先將您的衝堂科目退選再重新按下確認', status: 'confirmed' },
+      CREDIT_UNDER_INVALID: { text: '低於學分下限，本學期修課之學分成績皆不採計。', status: 'inferred' },
       CREDIT_UNDER: { text: '低於學分下限。', status: 'confirmed' },
       CREDIT_OK: { text: '未低於學分下限。', status: 'confirmed' },
       PENDING_CONFLICT_SUBJECT_REASON: { text: '科目衝堂（依科目名稱、必選修、學分或特殊課程規則）', status: 'confirmed' },
@@ -79,6 +81,10 @@
       OVERLAP_AUTO_REMOVED: { text: '加退選分發成功，自動移除線上加簽／退課申請', status: 'confirmed' },
 
       // --- 推測訊息（電算中心尚未公布原文） ---
+      ALLOCATION_ROUND_CLASH: { text: '與本梯次已分發選上的較高順位科目衝堂，留待下梯次遞補。', status: 'inferred' },
+      NON_CONFIRM_PERIOD: { text: '目前非學生確認期間，請切換至「3 學生確認」後再操作。', status: 'inferred' },
+      NON_OVERLAP_PERIOD: { text: '請先切換到「0 併行(第4-6天)」階段再操作登記清單與分發。', status: 'inferred' },
+      STALE_LIST: { text: '清單已更新，本次設定未套用。請重新載入最新資料後再操作。', status: 'inferred' },
       NON_REGISTER_PERIOD: { text: '目前非加簽暨退課登記期間。', status: 'inferred' },
       COURSE_NOT_FOUND: { text: '查無此科目代碼。', status: 'inferred' },
       ALREADY_SELECTED: { text: '此科目已在您的選課清單中。', status: 'inferred' },
@@ -120,6 +126,8 @@
         '課程查詢「選課設定」彈窗含雙語「加簽暨退課選課設定」與「初選暨加退選選課設定：是否參加遞補」。',
       ],
       inferred: [
+        '併行階段的批次匯入與拖曳志願序是練習版額外開放的延伸工具；原始骨架在此階段會隱藏它們。',
+        '單人分發依目前登記／遞補清單順序處理，同一梯次已選上的科目不會再被後續衝堂志願擠退；不模擬全校點數與身分排序。',
         '教師端審核畫面整頁（Teacher/index.html）：學校尚未公布正式教師端介面，僅供模擬「同意／不同意」操作。',
         '13 門規則示範課（標記「規則示範」）：教務處 115.10.29 測試資料未附體育必修（002）、全民國防與剛性限制欄位，故於 data.js 疊加示範課以供完整演練 6 項剛性限制與額滿候補。',
         '「模擬釋出 1 名額」按鈕與額滿候補順序：單人練習版以手動按鈕模擬釋出名額與依序遞補（非多人即時搶課）。',

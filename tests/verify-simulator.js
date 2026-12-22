@@ -71,6 +71,15 @@ function createSandbox() {
   return ctx;
 }
 
+async function snapshotForm(ctx, view, fields = {}) {
+  const html = await (await ctx.fetch('/RegCourseMVCD/Main/' + view)).text();
+  const match = html.match(/name="practiceSnapshot" value="([^"]*)"/);
+  assert(match, 'Missing list snapshot in ' + view);
+  const value = match[1].replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) =>
+    ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[entity]));
+  return new ctx.FormData({ ...fields, practiceSnapshot: value });
+}
+
 async function main() {
   console.log('Running NCCU Add/Drop Simulator Verification Suite...\n');
 
@@ -104,6 +113,23 @@ async function main() {
     assert.strictEqual(missing.length, 0, 'Missing paths: ' + missing.join(', '));
     assert(fs.existsSync(path.join(ROOT, 'favicon.ico')), 'favicon.ico missing');
     assert(fs.existsSync(path.join(ROOT, 'favicon.svg')), 'favicon.svg missing');
+  });
+
+  await test('Static: inline JavaScript parses and all four pages share one custom asset cache version', () => {
+    const versions = new Set();
+    for (const file of ['Home/Index.html', 'Main/RegSub.html', 'Teacher/index.html', 'Qry/index.html']) {
+      const html = read(file);
+      for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+        new vm.Script(match[1], { filename: file });
+      }
+      const assets = [...html.matchAll(/(?:src|href)="([^"?]+(?:practice\.css|simulator-config\.js|mock-server\.js|practice-ui\.js|data\/data\.js))([^" ]*)"/g)];
+      assert(assets.length >= 3, 'Missing custom assets in ' + file);
+      for (const asset of assets) {
+        assert(/^\?v=\d+\.\d+(?:\.\d+)?$/.test(asset[2]), 'Missing cache version: ' + asset[1]);
+        versions.add(asset[2]);
+      }
+    }
+    assert.strictEqual(versions.size, 1, 'Custom asset cache versions differ between pages');
   });
 
   await test('Static: MISSIONS use SIMULATOR_CONFIG message constants', () => {
@@ -251,6 +277,466 @@ async function main() {
     assert(clashFn('101067011', '101067021', catalog).includes('科目衝堂'));
     assert(clashFn('002348001', '002362021', catalog).includes('必修體育衝突'));
     assert.strictEqual(clashFn('002348001', '206050002', catalog), null);
+  });
+
+  await test('v1.4: confirm selected results reflects persisted credits and under-credit warning', async () => {
+    P.reset();
+    const normal = await (await api('confirmCourseSelected')).json();
+    assert.strictEqual(normal.success, true);
+    assert.strictEqual(normal.alertTag, '1');
+    assert(normal.alertMessage.includes(`${P.get().selected.length} 門課`));
+    assert(normal.alertMessage.includes(`${P.totalCredits()} 學分`));
+    assert(!normal.alertMessage.includes('皆不採計'));
+    const state = P.get();
+    state.selected = [];
+    ctx._storage[ctx.SIMULATOR_CONFIG.storageKey] = JSON.stringify(state);
+    const low = await (await api('confirmCourseSelected')).json();
+    assert(low.alertMessage.includes('0 門課，共 0 學分'));
+    assert(low.alertMessage.includes('本學期修課之學分成績皆不採計'));
+  });
+
+  await test('v1.4: batch import replaces, deduplicates, validates, and respects stage and shared 50 cap', async () => {
+    P.reset();
+    const key = ctx.SIMULATOR_CONFIG.storageKey;
+    const form = value => new ctx.FormData({ cslAddBatchTB: value });
+    const blocked = await (await api('addBatchCourseSelectingList', form('002348001'))).json();
+    assert(blocked.alertMessage.includes('併行'));
+    assert.strictEqual(P.get().csl.length, 0);
+    P.setStage('overlap');
+    let state = P.get();
+    const available = Object.keys(catalog).filter(code => !catalog[code].ended && !state.selected.some(s => s.code === code));
+    const ended = Object.keys(catalog).find(code => catalog[code].ended);
+    const [waiting, first, second, old] = available;
+    state.wl = [{ code: waiting, reserve: true, note: '保留候補' }];
+    state.csl = [{ code: old, reserve: true, note: '舊登記' }];
+    ctx._storage[key] = JSON.stringify(state);
+    const imported = await (await api('addBatchCourseSelectingList', form(
+      `${first}, ${second}\n${first}，${waiting}\t${state.selected[0].code} ${ended} 999999999 123 bad`
+    ))).json();
+    assert.strictEqual(imported.alertTag, '1');
+    assert(imported.alertMessage.includes('匯入 2 門，略過 7 筆'), imported.alertMessage);
+    assert.strictEqual(P.get().csl.map(x => x.code).join(','), [first, second].join(','));
+    assert.strictEqual(P.get().wl[0].note, '保留候補');
+    assert(P.get().csl.every(x => x.reserve === false));
+    const before = JSON.stringify(P.get().csl);
+    await api('addBatchCourseSelectingList', form('  \n '));
+    assert.strictEqual(JSON.stringify(P.get().csl), before);
+    await api('addBatchCourseSelectingList', form(available.join(' ')));
+    assert.strictEqual(P.get().csl.length + P.get().wl.length, 50);
+    assert.strictEqual(new Set(P.get().csl.map(x => x.code)).size, 49);
+    await api('addBatchCourseSelectingList', form('bad'));
+    assert.strictEqual(P.get().csl.length, 0);
+    assert.strictEqual(P.get().wl.length, 1);
+  });
+
+  await test('v1.4: csl ranks use original row IDs across dragging, deletion, reserves, and missing fields', async () => {
+    P.reset();
+    P.setStage('overlap');
+    const codes = ['002348001', '032002021', '101067011'];
+    for (const code of codes) await api('addCourseSelectingList', new ctx.FormData({ cslAddTB: code }));
+    const html = await (await api('_CourseSelectingList')).text();
+    assert(html.includes('<tbody id="cslSortable">') && html.includes('<tr data-id="3">'));
+    await api('saveCourseSelectingList', await snapshotForm(ctx, '_CourseSelectingList', {
+      cslSeqDDL1: '3', cslSeqDDL2: '1', cslSeqDDL3: '2', cslReserveCB: codes[2],
+    }));
+    assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[1], codes[2], codes[0]].join(','));
+    assert.strictEqual(P.get().csl[1].reserve, true);
+    await api('saveCourseSelectingList', await snapshotForm(ctx, '_CourseSelectingList', {
+      cslSeqDDL1: '3', cslSeqDDL2: '2', cslSeqDDL3: '1', cslDelCB: codes[2], cslReserveCB: codes[0],
+    }));
+    assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[0], codes[1]].join(','));
+    assert.strictEqual(P.get().csl[0].reserve, true);
+    await api('saveCourseSelectingList', await snapshotForm(ctx, '_CourseSelectingList', { cslSeqDDL1: '-1', cslSeqDDL2: 'NaN' }));
+    assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[0], codes[1]].join(','));
+  });
+
+  await test('v1.4: full allocation preserves old course and applications until a seat is released', () => {
+    P.loadPreset('overlap-swap-ready');
+    const state = P.get();
+    state.fullCourses.push('101067011'); // 一般課也必須遵守額滿狀態
+    ctx._storage[ctx.SIMULATOR_CONFIG.storageKey] = JSON.stringify(state);
+    const result = P.runAllocation();
+    assert.strictEqual(result.enrolled.length, 0);
+    assert.strictEqual(result.blocked.length, 1);
+    let saved = P.get();
+    assert(saved.selected.some(s => s.code === '101067021'));
+    assert.strictEqual(saved.cal.length, state.cal.length);
+    assert.strictEqual(saved.cdl.length, state.cdl.length);
+    assert(saved.wl.some(s => s.code === '101067011'));
+    assert(saved.fdl.some(s => s.code === '101067011' && s.how.includes('額滿')));
+    assert.strictEqual(P.runAllocation().enrolled.length, 0);
+    saved = P.get();
+    assert.strictEqual(saved.wl.length, 1);
+    saved.fullCourses = saved.fullCourses.filter(code => code !== '101067011');
+    ctx._storage[ctx.SIMULATOR_CONFIG.storageKey] = JSON.stringify(saved);
+    assert.strictEqual(P.runAllocation().enrolled.length, 1);
+    assert.strictEqual(P.get().wl.length, 0);
+  });
+
+  await test('v1.4: save selected retries approved adds, persists before event, and warns after final credits', async () => {
+    P.loadPreset('swap-retry');
+    let state = P.get();
+    const form = {};
+    state.selected.forEach((s, i) => { form['csReserveCB' + (i + 1)] = 'true'; });
+    const row = state.selected.findIndex(s => s.code === '101067021') + 1;
+    form['csDropCB' + row] = 'true';
+    ctx._events.length = 0;
+    const result = await (await api('saveCoursesSelected', await snapshotForm(ctx, '_CoursesSelected', form))).json();
+    assert(result.alertMessage.includes('已退選'));
+    const event = ctx._events.find(e => e.type === 'practice:autoretried');
+    assert(event && event.persisted.cal.some(r => r.code === '101067011' && r.confirm === '課程已成功加簽'));
+    assert(!event.persisted.selected.some(s => s.code === '101067021'));
+    assert.strictEqual(event.persisted.cdl.length, 0);
+    P.loadPreset('quota-and-under-credit');
+    state = P.get();
+    const dropRow = state.selected.findIndex(s => s.code === '101066001') + 1;
+    const low = await (await api('saveCoursesSelected', await snapshotForm(ctx, '_CoursesSelected', { ['csDropCB' + dropRow]: 'true' }))).json();
+    assert(low.alertMessage.includes('本學期修課之學分成績皆不採計'));
+  });
+
+  await test('v1.4: Qry renders all list badges and updates on storage, including reset and corrupt data', () => {
+    const elements = {};
+    const listeners = {};
+    const element = id => elements[id] || (elements[id] = { value: '', textContent: '', innerHTML: '', addEventListener() {} });
+    const qry = {
+      window: null, console, Set, INITIAL_SELECTED: [{ code: '101066001' }],
+      COURSE_CATALOG: catalog, DAYS: [], PERIODS: [],
+      bootstrap: { Modal: class {} },
+      document: { getElementById: element, querySelectorAll: () => [] },
+      localStorage: ctx.localStorage,
+      SIMULATOR_CONFIG: ctx.SIMULATOR_CONFIG,
+      addEventListener: (name, fn) => { listeners[name] = fn; },
+    };
+    qry.window = qry;
+    vm.createContext(qry);
+    const scripts = [...read('Qry/index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.strictEqual(scripts.length, 1);
+    ctx.localStorage.setItem(ctx.SIMULATOR_CONFIG.storageKey, JSON.stringify({
+      selected: [{ code: '101066001' }], cal: [{ code: '101067011' }], cdl: [{ code: '101066001' }],
+    }));
+    vm.runInContext(scripts[0][1], qry);
+    const row = code => element('rows').innerHTML.split('<tr>').find(s => s.includes('<div>' + code + '</div>'));
+    assert(row('101066001').includes('已選上') && row('101066001').includes('已在退課清單'));
+    assert(row('101067011').includes('已在加簽清單'));
+    assert(!row('101067011').includes('?fillCal='));
+    assert(row('101067011').includes('?fillCsl=101067011'));
+    assert(!row('101066001').includes('?fillCal=') && !row('101066001').includes('?fillCsl='));
+    const ended = Object.keys(catalog).find(code => catalog[code].ended);
+    assert(!row(ended).includes('?fillCal=') && !row(ended).includes('?fillCsl='));
+    ctx.localStorage.setItem(ctx.SIMULATOR_CONFIG.storageKey, JSON.stringify({ selected: [], cal: [], cdl: [] }));
+    listeners.storage({ key: ctx.SIMULATOR_CONFIG.storageKey });
+    assert(!element('rows').innerHTML.includes('已選上'));
+    assert(!element('rows').innerHTML.includes('已在加簽清單'));
+    assert(!element('rows').innerHTML.includes('已在退課清單'));
+    ctx.localStorage.removeItem(ctx.SIMULATOR_CONFIG.storageKey);
+    listeners.storage({ key: null });
+    assert(row('101066001').includes('已選上'));
+    ctx.localStorage.setItem(ctx.SIMULATOR_CONFIG.storageKey, '{');
+    listeners.pageshow();
+    assert(row('101066001').includes('已選上'));
+  });
+
+  await test('v1.4: query fill waits for initialization, preserves reload intent, and never submits', () => {
+    const els = {};
+    let clicks = 0;
+    let stage = 'register';
+    let accepted = false;
+    let switched = '';
+    let callback;
+    const ui = {
+      URL, Set, console,
+      location: { href: 'https://example.test/nccu/Main/RegSub.html?keep=yes&fillCal=206057001#form' },
+      history: { state: { test: true }, replaceState(state, _, path) { this.path = path; } },
+      document: { getElementById: id => els[id] || null, addEventListener() {} },
+      confirm: () => accepted,
+      loadCourseAndRole: fn => { callback = fn; },
+      practiceSetStage: value => { switched = value; },
+      PracticeStore: { get: () => ({ stage }), course: code => catalog[code] },
+    };
+    ui.window = ui;
+    ['calForm', 'cdlForm', 'calAddTB', 'calAddReasonTB', 'cslAddTB', 'cslAddCB'].forEach(id => {
+      els[id] = { value: '', checked: false, scrollIntoView() {}, focus() {} };
+    });
+    els.calLoadBtn = els.cslLoadBtn = { click() { clicks++; } };
+    vm.createContext(ui);
+    vm.runInContext(read('Scripts/practice-ui.js'), ui);
+    ui.PracticeUI.initQueryFill();
+    assert.strictEqual(els.calAddTB.value, '');
+    assert.strictEqual(clicks, 0);
+    callback();
+    assert.strictEqual(els.calAddTB.value, '206057001');
+    assert.strictEqual(els.calAddReasonTB.value, '');
+    assert.strictEqual(clicks, 1); // 只點擊分頁，沒有送出表單
+    assert.strictEqual(ui.history.path, '/nccu/Main/RegSub.html?keep=yes#form');
+
+    ui.location.href = 'https://example.test/nccu/Main/RegSub.html?fillCsl=101067011';
+    ui.history.path = undefined;
+    ui.PracticeUI.initQueryFill();
+    callback(); // 拒絕切換，保留 URL 供稍後重試
+    assert.strictEqual(els.cslAddTB.value, '');
+    assert.strictEqual(ui.history.path, undefined);
+    assert.strictEqual(switched, '');
+    accepted = true;
+    ui.PracticeUI.initQueryFill();
+    callback();
+    assert.strictEqual(switched, 'overlap');
+    assert.strictEqual(ui.history.path, undefined);
+    stage = 'overlap';
+    ui.PracticeUI.initQueryFill();
+    callback();
+    assert.strictEqual(els.cslAddTB.value, '101067011');
+    assert.strictEqual(els.cslAddCB.checked, true);
+    assert.strictEqual(ui.history.path, '/nccu/Main/RegSub.html');
+
+    for (const query of ['fillCal=bad', 'fillCal=999999999', 'fillCal=206057001&fillCsl=101067011', 'fillCal=206057001&fillCal=101067011']) {
+      ui.location.href = 'https://example.test/nccu/Main/RegSub.html?' + query;
+      callback = null;
+      const beforeClicks = clicks;
+      ui.PracticeUI.initQueryFill();
+      assert.strictEqual(callback, null);
+      assert.strictEqual(clicks, beforeClicks);
+      assert.strictEqual(ui.history.path, '/nccu/Main/RegSub.html');
+    }
+  });
+
+  await test('v1.4 P1: initial schedule preview validates atomically and reports conflicts and credit limits', () => {
+    const c = createSandbox();
+    const store = c.PracticeStore;
+    const before = JSON.stringify(store.get());
+    for (const text of ['', 'bad', '999999999', '101067011 206075001']) {
+      assert.strictEqual(store.previewInitialSchedule(text).success, false);
+      assert.strictEqual(store.importInitialSchedule(text).success, false);
+      assert.strictEqual(JSON.stringify(store.get()), before);
+    }
+    const preview = store.previewInitialSchedule('101067011,101067021\n101067011');
+    assert(preview.success);
+    assert.strictEqual(preview.codes.length, 2);
+    assert.strictEqual(preview.credits, 6);
+    assert(preview.conflicts.some(x => x.includes('科目衝堂')));
+    assert(preview.warnings.some(x => x.includes('皆不採計')));
+    const codes = Object.keys(catalog).filter(code => !catalog[code].ended).slice(0, 15);
+    assert(store.previewInitialSchedule(codes.join('，')).warnings.some(x => x.includes('學分上限')));
+    assert.strictEqual(JSON.stringify(store.get()), before, 'preview must not mutate state');
+  });
+
+  await test('v1.4 P1: custom baseline survives reset and presets, and default restore removes it', async () => {
+    const c = createSandbox();
+    const store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    store.setLevel('grad');
+    assert(store.importInitialSchedule('101067011, 206057001\n101067011').success);
+    let state = store.get();
+    assert.strictEqual(state.stage, 'register');
+    assert.strictEqual(state.level, 'grad');
+    assert.strictEqual(state.selected.map(x => x.code).join(','), '101067011,206057001');
+    assert(state.selected.every(x => x.reserve && x.channel === '自訂初始課表'));
+    for (const key of ['csl', 'wl', 'cal', 'cdl', 'fdl', 'log']) assert.strictEqual(state[key].length, 0);
+    assert.strictEqual(state.addDone + state.dropDone, 0);
+    const snapshot = JSON.stringify(state.initialSelected);
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' }) });
+    assert.strictEqual(store.get().selected.length, 1);
+    assert.strictEqual(JSON.stringify(store.get().initialSelected), snapshot);
+    store.reset();
+    assert.strictEqual(store.get().selected.length, 2);
+    assert.strictEqual(JSON.stringify(store.get().initialSelected), snapshot);
+    assert(store.loadPreset('overlap-swap-ready'));
+    assert(store.get().selected.some(x => x.code === '101067021'));
+    assert.strictEqual(store.runAllocation().enrolled.length, 1);
+    store.reset();
+    assert.strictEqual(store.get().selected.map(x => x.code).join(','), '101067011,206057001');
+    store.restoreDefaultSchedule();
+    assert.strictEqual(store.get().initialSelected, null);
+    assert.strictEqual(store.get().selected.length, vm.runInContext('INITIAL_SELECTED.length', c));
+    store.reset();
+    assert(store.get().selected.some(x => x.code === '101067021'));
+  });
+
+  await test('v1.4 P1: custom schedule is visible to timetable and Qry persisted selected state', async () => {
+    const c = createSandbox();
+    c.PracticeStore.importInitialSchedule('101067011');
+    const key = c.SIMULATOR_CONFIG.storageKey;
+    const saved = JSON.parse(c._storage[key]);
+    assert.strictEqual(saved.selected[0].code, '101067011');
+    const selected = await (await c.fetch('/RegCourseMVCD/Main/_CoursesSelected')).text();
+    const timetable = await (await c.fetch('/RegCourseMVCD/Main/_StuTimeList')).text();
+    assert(selected.includes('101067011') && !selected.includes('101067021'));
+    assert(timetable.includes(catalog['101067011'].name));
+  });
+
+  await test('v1.4 P1: six-question quiz grades complete answers, rejects partial input, and keeps course state', () => {
+    const c = createSandbox();
+    vm.runInContext(read('Scripts/practice-ui.js'), c);
+    const before = JSON.stringify(c.PracticeStore.get());
+    const quiz = c.PracticeUI.quiz;
+    assert.strictEqual(quiz.questions.length, 6);
+    const correct = { practiceQuiz0: '1', practiceQuiz1: '0', practiceQuiz2: '1', practiceQuiz3: '0', practiceQuiz4: '1', practiceQuiz5: '0' };
+    const result = quiz.grade(new c.FormData(correct));
+    assert.strictEqual(result.complete, true);
+    assert.strictEqual(result.score, 6);
+    assert.strictEqual(result.total, 6);
+    const incorrect = Object.fromEntries(Object.entries(correct).map(([k, v]) => [k, v === '1' ? '0' : '1']));
+    assert.strictEqual(quiz.grade(new c.FormData(incorrect)).score, 0);
+    assert.strictEqual(quiz.grade(new c.FormData()).missing, 6);
+    assert.strictEqual(quiz.grade(new c.FormData({ ...correct, practiceQuiz0: '2' })).complete, false);
+    assert.strictEqual(JSON.stringify(c.PracticeStore.get()), before);
+  });
+
+  await test('v1.4: stale selected rows cannot drop or change another course after external update', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    const old = await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' });
+    store.importInitialSchedule('101067011 206057001');
+    const before = JSON.stringify(store.get());
+    const stale = await (await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: old })).json();
+    assert(stale.alertMessage.includes('清單已更新'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    const missing = await (await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: new c.FormData({ csDropCB1: 'true' }) })).json();
+    assert(missing.alertMessage.includes('清單已更新'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    const fresh = await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' });
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: fresh });
+    assert.strictEqual(store.get().selected.map(x => x.code).join(','), '206057001');
+    const priorStage = await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' });
+    store.setStage('review');
+    const stage = await (await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: priorStage })).json();
+    assert(stage.alertMessage.includes('清單已更新'));
+    assert.strictEqual(store.get().selected.length, 1);
+  });
+
+  await test('v1.4: stale csl row IDs cannot reorder or overwrite reservations after replacement', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.setStage('overlap');
+    const call = (route, body) => c.fetch('/RegCourseMVCD/Main/' + route, { body });
+    await call('addBatchCourseSelectingList', new c.FormData({ cslAddBatchTB: '101067011,002348001' }));
+    const old = await snapshotForm(c, '_CourseSelectingList', { cslSeqDDL1: '2', cslSeqDDL2: '1' });
+    await call('addBatchCourseSelectingList', new c.FormData({ cslAddBatchTB: '032002021,206057001' }));
+    const before = JSON.stringify(store.get());
+    const stale = await (await call('saveCourseSelectingList', old)).json();
+    assert(stale.alertMessage.includes('清單已更新'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    const fresh = await snapshotForm(c, '_CourseSelectingList', { cslSeqDDL1: '2', cslSeqDDL2: '1', cslReserveCB: '032002021' });
+    await call('saveCourseSelectingList', fresh);
+    assert.strictEqual(store.get().csl.map(x => x.code).join(','), '206057001,032002021');
+    assert.strictEqual(store.get().csl[1].reserve, true);
+  });
+
+  await test('v1.4: undo a drop restores original metadata and reverses dependent automatic adds', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    const original = JSON.stringify(store.get().selected.find(x => x.code === '101067021'));
+    await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    assert(store.get().selected.some(x => x.code === '101067011'));
+    assert(store.undoReview('cdl', '101067021'));
+    const restored = store.get();
+    assert(!restored.selected.some(x => x.code === '101067011'), 'dependent automatic add must roll back');
+    assert.strictEqual(JSON.stringify(restored.selected.find(x => x.code === '101067021')), original);
+    assert.strictEqual(restored.addDone, 0);
+    assert.strictEqual(restored.dropDone, 0);
+    assert(restored.cal.find(x => x.code === '101067011').confirm.includes('衝堂'));
+  });
+
+  await test('v1.4: unsafe drop undo keeps later course changes and counters intact', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    const row = store.get().selected.findIndex(x => x.code === '101067011') + 1;
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: await snapshotForm(c, '_CoursesSelected', { ['csDropCB' + row]: 'true' }) });
+    const before = JSON.stringify(store.get());
+    assert.strictEqual(store.previewUndoReview('cdl', '101067021').allowed, false);
+    assert.strictEqual(store.undoReview('cdl', '101067021'), false);
+    assert.strictEqual(JSON.stringify(store.get()), before);
+  });
+
+  await test('v1.4: dependent add can be undone first, then the original drop can be restored safely', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    const original = JSON.stringify(store.get().selected);
+    await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    assert(store.undoReview('cal', '101067011'));
+    assert(store.previewUndoReview('cdl', '101067021').allowed);
+    assert(store.undoReview('cdl', '101067021'));
+    assert.strictEqual(JSON.stringify(store.get().selected), original);
+    assert.strictEqual(store.get().addDone + store.get().dropDone, 0);
+    assert.strictEqual(store.get().cal.find(x => x.code === '101067011').result, '');
+  });
+
+  await test('v1.4: delayed confirmation requests cannot mutate courses after a stage change', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    const request = c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    store.setStage('review');
+    const before = JSON.stringify(store.get());
+    const late = await (await request).json();
+    assert(late.alertMessage.includes('非學生確認期間'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    for (const stage of ['overlap', 'register', 'review']) {
+      store.setStage(stage);
+      const snapshot = JSON.stringify(store.get());
+      const add = await (await c.fetch('/RegCourseMVCD/Main/confirmCourseAdd', { body: JSON.stringify({ colSub: '101067011' }) })).json();
+      assert(add.alertMessage.includes('非學生確認期間'));
+      assert.strictEqual(JSON.stringify(store.get()), snapshot);
+    }
+  });
+
+  await test('v1.4: registration deletion and allocation respect their allowed stages', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('overlap-swap-ready');
+    store.setStage('confirm');
+    const before = JSON.stringify(store.get());
+    for (const kind of ['cal', 'cdl']) {
+      const code = store.get()[kind][0].code;
+      const result = await (await c.fetch('/RegCourseMVCD/Main/' + (kind === 'cal' ? 'saveCourseAddingList' : 'saveCourseDeletingList'), { body: new c.FormData({ [kind + 'DelCB']: code }) })).json();
+      assert(result.alertMessage.includes('非加簽暨退課登記期間'));
+    }
+    assert(store.runAllocation().summary.includes('併行'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    store.setStage('overlap');
+    assert.strictEqual(store.runAllocation().enrolled.length, 1);
+  });
+
+  await test('v1.4: old drop undo cannot overwrite a dependent add that was reviewed again', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    assert(store.undoReview('cal', '101067011'));
+    store.review('cal', '101067011', true);
+    assert(store.get().selected.some(x => x.code === '101067011'));
+    const before = JSON.stringify(store.get());
+    assert.strictEqual(store.undoReview('cdl', '101067021'), false);
+    assert.strictEqual(JSON.stringify(store.get()), before);
+  });
+
+  await test('v1.4: allocation honors saved preferences and never bumps an earlier success in the same round', async () => {
+    for (const reverse of [false, true]) {
+      const c = createSandbox(), store = c.PracticeStore;
+      store.setStage('overlap');
+      await c.fetch('/RegCourseMVCD/Main/addBatchCourseSelectingList', { body: new c.FormData({ cslAddBatchTB: '032002011 032002031' }) });
+      if (reverse) await c.fetch('/RegCourseMVCD/Main/saveCourseSelectingList', { body: await snapshotForm(c, '_CourseSelectingList', { cslSeqDDL1: '2', cslSeqDDL2: '1' }) });
+      const first = reverse ? '032002031' : '032002011';
+      const second = reverse ? '032002011' : '032002031';
+      const result = store.runAllocation();
+      assert(store.get().selected.some(x => x.code === first), 'earlier preference must remain selected');
+      assert(!store.get().selected.some(x => x.code === second));
+      assert.strictEqual(result.enrolled.length, 1);
+      assert.strictEqual(result.blocked.length, 1);
+      assert(store.get().wl.some(x => x.code === second));
+      assert(store.get().fdl.some(x => x.code === second && x.how.includes('本梯次')));
+      assert.strictEqual(store.get().selected.find(x => x.code === first).reserve, false);
+    }
+  });
+
+  await test('v1.4: stale waiting-list settings cannot overwrite a newer reserve selection', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.setStage('overlap');
+    await c.fetch('/RegCourseMVCD/Main/addCourseSelectingList', { body: new c.FormData({ cslAddTB: '002348001' }) });
+    store.runAllocation();
+    const old = await snapshotForm(c, '_WaitingList');
+    const current = await snapshotForm(c, '_WaitingList', { wlReserveCB: '002348001' });
+    await c.fetch('/RegCourseMVCD/Main/saveWaitingList', { body: current });
+    assert.strictEqual(store.get().wl[0].reserve, true);
+    const before = JSON.stringify(store.get());
+    const stale = await (await c.fetch('/RegCourseMVCD/Main/saveWaitingList', { body: old })).json();
+    assert(stale.alertMessage.includes('清單已更新'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
   });
 
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);
