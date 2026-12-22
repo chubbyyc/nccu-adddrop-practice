@@ -258,6 +258,76 @@ async function main() {
     assert.equal(await first.evaluate(() => PracticeStore.get().wl[0].reserve), true);
   });
 
+  await test('student query, apply, teacher approve, confirm add/drop, and final result', async (context, base) => {
+    const page = await context.newPage();
+    await page.goto(base + '/Qry/index.html');
+    await page.locator('#q').fill('206057001');
+    await page.locator('a[href="../Main/RegSub.html?fillCal=206057001"]').click();
+    await page.waitForFunction(() => document.getElementById('calAddTB').value === '206057001');
+    assert(await page.locator('#csCfmBtn').isHidden());
+    await page.locator('#calAddReasonTB').fill('v1.4 發布流程驗證');
+    await page.locator('#calAddBtn').click();
+    await page.waitForFunction(() => PracticeStore.get().cal.some(x => x.code === '206057001'));
+    const teacher = await context.newPage();
+    await teacher.goto(base + '/Teacher/index.html');
+    await teacher.locator('[data-action="approve"][data-code="206057001"]').click();
+    await teacher.locator('#finishReviewBtn').click();
+    await teacher.waitForURL('**/Main/RegSub.html');
+    await page.reload(); await ready(page);
+    await page.locator('#calLoadBtn').click();
+    await page.locator('#calDiv a[onclick^="confirmCourseAdd"]').click();
+    await page.waitForFunction(() => PracticeStore.get().selected.some(x => x.code === '206057001'));
+    assert.equal(await page.evaluate(() => PracticeStore.totalCredits()), 21);
+    await page.evaluate(() => PracticeStore.setStage('register'));
+    await page.reload(); await ready(page);
+    await page.locator('#cdlLoadBtn').click();
+    await page.locator('#cdlAddTB').fill('101066001');
+    await page.locator('#cdlAddReasonTB').fill('v1.4 發布退課驗證');
+    await page.locator('#cdlAddBtn').click();
+    await page.waitForFunction(() => PracticeStore.get().cdl.some(x => x.code === '101066001'));
+    await teacher.goto(base + '/Teacher/index.html');
+    await teacher.locator('[data-kind="cdl"]').click();
+    await teacher.locator('[data-action="approve"][data-code="101066001"]').click();
+    await teacher.locator('#finishReviewBtn').click();
+    await teacher.waitForURL('**/Main/RegSub.html');
+    await page.reload(); await ready(page);
+    await page.locator('#cdlLoadBtn').click();
+    await page.locator('#cdlDiv a[onclick^="confirmCourseDelete"]').click();
+    await page.waitForFunction(() => !PracticeStore.get().selected.some(x => x.code === '101066001'));
+    await page.locator('#confirmMsgModal.show').waitFor();
+    await page.locator('#confirmMsgModal .btn-close').click();
+    await page.locator('#csLoadBtn').click();
+    await page.locator('#csCfmBtn').click();
+    await page.waitForFunction(() => document.getElementById('cfmCsMsgBody').innerText.includes('6 門課，共 18 學分'));
+    assert.equal(await page.evaluate(() => PracticeStore.get().addDone), 1);
+    assert.equal(await page.evaluate(() => PracticeStore.get().dropDone), 1);
+  });
+
+  await test('upgrade reads legacy local data and safely refuses an incomplete old undo record', async (context, base) => {
+    const page = await context.newPage();
+    await page.goto(base + '/Main/RegSub.html');
+    await ready(page);
+    await page.evaluate(() => {
+      const state = PracticeStore.get();
+      const legacy = {
+        stage: 'confirm', selected: state.selected.filter(x => x.code !== '101066001').map(x => ({code:x.code,channel:x.channel,room:x.room})),
+        cal: [], cdl: [{code:'101066001', reason:'舊版資料升級驗證', time:'', channel:'網頁登記退課', note:{red:[],lines:[]}, result:'同意。', confirm:'退課成功'}],
+        log: [], addDone:0, dropDone:1,
+      };
+      localStorage.setItem(SIMULATOR_CONFIG.storageKey, JSON.stringify(legacy));
+    });
+    await page.reload(); await ready(page);
+    await page.waitForSelector('#csTable tbody tr');
+    assert.equal(await page.locator('#csTable tbody tr').count(), 5);
+    const teacher = await context.newPage();
+    await teacher.goto(base + '/Teacher/index.html');
+    await teacher.locator('[data-kind="cdl"]').click();
+    await teacher.locator('[data-action="undo"][data-code="101066001"]').click();
+    await teacher.waitForFunction(() => document.getElementById('practiceToastContainer').innerText.includes('舊版紀錄'));
+    assert.equal(await teacher.evaluate(() => PracticeStore.get().selected.length), 5);
+    assert.equal(await teacher.evaluate(() => PracticeStore.get().dropDone), 1);
+  });
+
   console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
