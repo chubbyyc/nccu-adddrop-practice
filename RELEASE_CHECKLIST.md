@@ -2,16 +2,18 @@
 
 ## 目前可以發布的範圍
 
-v1.4 是「封測參考版・非官方系統」。P0、P1 與已重現的整合問題均已完成，候選版本位於 [Fork PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4)。36 項 Node 與 7 組瀏覽器測試已通過；三個官方原始檔維持零差異。
+v1.4 是「封測參考版・非官方系統」。P0、P1 與已重現的整合問題均已完成，初次發布由 [Fork PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4) 合併至 main。初次發布的 36 項 Node 與 7 組瀏覽器測試已通過；三個官方原始檔維持零差異。
 
-截至本次查核，PR 尚未合併；GitHub Pages 最新成功建置仍為 `3d0d2af`（v1.3）。本清單不表示新版已部署。
+PR #4 已合併，GitHub Pages 已於 2026-12-22 成功部署初版 v1.4（`d1f61e55d17af95112afc24d35e66a9b53078383`），main 的 verify 與 browser 均通過。後續修正需再次核對 Pages 最新 commit，不能把這筆初次部署當成最新修正也已發布的證據。
 
-## v1.4 封測版發布剩餘步驟
+## 每次封測版發布流程
 
-- [ ] 合併 PR #4 至 **chubbyyc/nccu-adddrop-practice 的 main**。本次工作未執行合併。
+以下是每次發布都要重新執行的檢查模板，不是尚未完成的功能待辦。
+
+- [ ] 合併本次修正的 Fork PR 至 **chubbyyc/nccu-adddrop-practice 的 main**（PR #4 初次發布已完成）。
 - [ ] 等待 main 的 verify、browser 與 Pages 建置成功；比對部署 commit 與合併 commit，不能只看先前成功的建置。
 - [ ] 在 Pages 開啟 `Home/Index.html`、`Main/RegSub.html`、`Teacher/index.html`、`Qry/index.html`，確認自訂資源載入 `?v=1.4.6`，版本說明顯示 v1.4。
-- [ ] 使用隔離瀏覽器或新的練習狀態走一遍：查詢帶入 → 加簽／退課 → 教師審核 → 學生確認；另驗證批次匯入 → 拖曳排序 → 儲存 → 分發。
+- [ ] 使用隔離瀏覽器或新的練習狀態走一遍：查詢帶入 → 加簽／退課 → 教師審核 → 學生確認 → 點擊「確認我的選課結果」確認門數／學分；另驗證批次匯入 → 拖曳排序 → 儲存 → 分發。
 - [ ] 用既有瀏覽器狀態確認升級後可讀取清單；舊版已完成退課若無完整撤銷資料，應顯示需重新演練的提示，不能猜測還原。
 
 查核建置：

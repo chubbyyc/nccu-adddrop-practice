@@ -8,9 +8,9 @@
 - **上游倉庫（唯讀，請勿推送）**：`https://github.com/miketsao0106/nccu-adddrop-practice`
   - **未經使用者明確指示前，絕對不要 push 或發 PR 至上游 `miketsao0106/nccu-adddrop-practice`。**
 - **目前版本**：`v1.4（封測參考版・完整互動演練）`
-  - 已合併 PR #1、PR #2、PR #3（全部在 `chubbyyc/nccu-adddrop-practice`）
-  - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 已建立 PR #4，最新結果請見 PR 檢查
-  - 自動化驗證套件（`tests/verify-simulator.js`）：`36 / 36 PASS`（另有 7 組瀏覽器測試）（本機）
+  - 已合併 PR #1、PR #2、PR #3、PR #4（全部在 `chubbyyc/nccu-adddrop-practice`）
+  - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 PR #4 已合併，main 的 verify／browser 通過；後續修正結果請見對應 Fork PR
+  - 自動化驗證套件（`tests/verify-simulator.js`）：`36 / 36 PASS`（另有 9 組瀏覽器測試）（本機）
 
 ## 2. 不可違反的邊界與慣例
 1. **官方原始檔案維持 0 diff**：**絕對不要修改**以下三個檔案（維持與 `upstream/main` 完全一致）：
@@ -36,7 +36,7 @@
 | `Teacher/index.html` | 教師審核示意頁（批次同意／不同意、核定預覽、`撤銷重審`、1280px 無水平裁切） |
 | `Qry/index.html` | 課程查詢頁（`⋯` 雙語選課設定彈窗、示範課篩選、`與課表衝堂` 紅標與 `不與課表衝堂` 篩選） |
 | `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（36 項測試） |
-| `tests/verify-browser.js` | Playwright 瀏覽器回歸（7 組） |
+| `tests/verify-browser.js` | Playwright 瀏覽器回歸（9 組） |
 | `.github/workflows/verify.yml` | push / PR 至 `main` 時逐檔 `node --check` 並執行測試 |
 
 ## 4. 後續待辦清單（v1.4+）
@@ -48,7 +48,7 @@
 4. `runAllocation`：額滿時移入 `S.wl`、寫入 `S.fdl`，保留原課與加退課申請；自行退選後先重試加簽，再儲存、派送事件並依最終學分警告。學生端同步更新加簽／退課分頁。
 5. Qry：依本機狀態顯示已選上／已在加簽清單／已在退課清單，支援 storage、pageshow 與本頁更新事件。已提供「帶入加簽／帶入登記」連結：以 `fillCal`／`fillCsl` query 帶入學生端，等待階段初始化後切換分頁並填入科號；需要切換階段時，重載後保留待填科號。成功帶入後移除 query，不自動送出申請。
 
-P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原始檔與 `upstream/main` 完全一致；HTML 自訂資源快取參數已升至 `?v=1.4.6`。目前工作分支為 `codex/v1.4-p0`，變更持續推送至 Fork 的 [PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4)。尚未合併或部署；未向 upstream 推送或發 PR。使用者已要求後續完成的工作一律推送至 PR，供跨電腦接續。
+P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原始檔與 `upstream/main` 完全一致；HTML 自訂資源快取參數已升至 `?v=1.4.6`。初次開發分支為 `codex/v1.4-p0`，透過 Fork 的 [PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4) 整合。PR #4 已合併至 Fork main，初次 Pages 部署 commit 為 `d1f61e5`；未向 upstream 推送或發 PR。使用者已要求後續完成的工作一律推送至 PR，供跨電腦接續。後續變更另開 Fork PR。
 
 ### P1：v1.4 已完成
 - **自訂初始課表匯入**：抽屜「我的課表」分頁，貼上九碼科號後先預覽學分／衝堂。格式錯誤、查無科號或已結束課程會整批擋下；去除重複後可套用，即使學分超限或有衝堂也允許用來演練。
@@ -61,7 +61,7 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 - `csView`／`cslView`／`wlView` 提供 `practiceSnapshot` 隱藏欄位；`saveCoursesSelected`／`saveCsl`／`saveWl` 在修改任何資料前檢查清單內容、階段與學制。缺少或過期快照會回傳 `messages.STALE_LIST`，不修改狀態。測試或外部工具直接呼叫這三個路由時，需先取得最新部分畫面的快照。
 - 學生端透過 storage／focus／pageshow 偵測外部分頁更新並顯示重新載入提示，不自動清除草稿。同頁更新不觸發外部更新提示。
 - 核心 Node 測試共 36 項，新增 HTML 內嵌語法與四頁快取版本一致性檢查、過期退選及排序回歸。
-- `tests/verify-browser.js` 提供 7 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job（固定 Ubuntu 24.04，與 Playwright 1.58.2 支援範圍一致），失敗截圖會上傳 artifact。
+- `tests/verify-browser.js` 提供 9 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job（固定 Ubuntu 24.04，與 Playwright 1.58.2 支援範圍一致），失敗截圖會上傳 artifact。
 - 開發依賴與鎖檔為 `package.json`／`package-lock.json`；執行 `npm ci`、`npx playwright install chromium`、`npm run test:browser`。核心 `node tests/verify-simulator.js` 仍為零依賴。
 
 ### 撤銷重審與階段邊界：已完成
@@ -82,9 +82,14 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 - `wlView`／`saveWl` 使用與選課、登記清單相同的快照檢查，避免舊表單將另一分頁剛儲存的 reserve 勾選清空。
 - 新增 Node 回歸與兩個學生分頁實際勾選／儲存的瀏覽器流程；目前核心 36 項、瀏覽器 7 組，快取版本 `?v=1.4.6`。
 
+### 發布驗證與結果確認按鈕：已完成修正
+- PR #4 已合併並部署 v1.4。線上既有 7 組回歸通過，四個 HTML 與三支自訂腳本逐檔符合合併內容。
+- 更完整的學生申請→教師審核→學生確認流程揭露 `#csCfmBtn` 在 confirm 階段仍被 `printedAddDelDisCtrl` 隱藏。修正 Main HTML 的階段類別，於 overlap／register／review 階段隱藏，confirm 階段可點擊；官方三個檔案不變。
+- 瀏覽器回歸增加完整加退課與最終門數／學分確認，以及舊版 localStorage 讀取與缺少 undoDrop 的安全拒絕，總計 9 組。完整發布檢查模板見 RELEASE_CHECKLIST。
+
 ### P2：封測 → 正式版同步與發布
 
-詳見 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)。P0／P1 已完成，剩餘為 Fork PR 合併、合併後 Pages 驗證，以及需要新版官方依據的正式資料核對。
+詳見 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)。P0／P1 已完成，v1.4 已初次部署；後續修正仍須逐次驗證 Pages。正式資料核對需要新版官方依據。
 - 新 Excel 先轉成 `.local-preview/` 獨立輸出，不覆寫受保護的 courses.js；預覽檔不提交 Git。
 - 正式系統上線後，逐項核對 `Scripts/simulator-config.js` 內的 `meta`、`rules`、`fullDemoCodes` 以及標記 `status: 'inferred'` 的 `messages`；若有新版課程 Excel，可執行：
   ```bash
