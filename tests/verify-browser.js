@@ -231,6 +231,33 @@ async function main() {
     assert((await page.locator('#wlDiv').innerText()).includes('本梯次'));
   });
 
+  await test('old waiting-list form cannot clear a reservation saved by another student tab', async (context, base) => {
+    const first = await context.newPage();
+    await first.goto(base + '/Main/RegSub.html');
+    await first.evaluate(async () => {
+      PracticeStore.setStage('overlap');
+      const fd = new FormData(); fd.set('cslAddTB', '002348001');
+      await fetch('/RegCourseMVCD/Main/addCourseSelectingList', { method: 'POST', body: fd });
+      PracticeStore.runAllocation();
+    });
+    await first.reload();
+    await ready(first);
+    await first.locator('#wlLoadBtn').click();
+    await first.locator('input[name="wlReserveCB"][value="002348001"]').waitFor();
+    const second = await context.newPage();
+    await second.goto(base + '/Main/RegSub.html');
+    await ready(second);
+    await second.locator('#wlLoadBtn').click();
+    await second.locator('input[name="wlReserveCB"][value="002348001"]').check();
+    await second.locator('#wlSaveBtn').click();
+    await second.waitForFunction(() => PracticeStore.get().wl[0].reserve);
+    await first.locator('#practiceExternalUpdate').waitFor();
+    assert(!(await first.locator('input[name="wlReserveCB"][value="002348001"]').isChecked()));
+    await first.locator('#wlSaveBtn').click();
+    await first.waitForFunction(() => document.getElementById('confirmMsgBody').innerText.includes('清單已更新'));
+    assert.equal(await first.evaluate(() => PracticeStore.get().wl[0].reserve), true);
+  });
+
   console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {

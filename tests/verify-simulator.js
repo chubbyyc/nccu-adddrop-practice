@@ -724,6 +724,21 @@ async function main() {
     }
   });
 
+  await test('v1.4: stale waiting-list settings cannot overwrite a newer reserve selection', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.setStage('overlap');
+    await c.fetch('/RegCourseMVCD/Main/addCourseSelectingList', { body: new c.FormData({ cslAddTB: '002348001' }) });
+    store.runAllocation();
+    const old = await snapshotForm(c, '_WaitingList');
+    const current = await snapshotForm(c, '_WaitingList', { wlReserveCB: '002348001' });
+    await c.fetch('/RegCourseMVCD/Main/saveWaitingList', { body: current });
+    assert.strictEqual(store.get().wl[0].reserve, true);
+    const before = JSON.stringify(store.get());
+    const stale = await (await c.fetch('/RegCourseMVCD/Main/saveWaitingList', { body: old })).json();
+    assert(stale.alertMessage.includes('清單已更新'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+  });
+
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);
 }
 

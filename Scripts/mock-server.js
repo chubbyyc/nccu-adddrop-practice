@@ -327,7 +327,7 @@
   }
 
   function wlView() {
-    if (!S.wl.length) return emptyBox('目前尚未有任何資料。');
+    if (!S.wl.length) return snapshotInput('wl') + emptyBox('目前尚未有任何資料。');
     const rows = S.wl.map((item, i) => {
       const c = C(item.code) || {};
       return `<tr>
@@ -342,7 +342,7 @@
         <td class="small">${esc(item.note || '')}</td>
       </tr>`;
     }).join('');
-    return `
+    return snapshotInput('wl') + `
     <div class="table-responsive my-3">
       <table class="table regcourse-table table-striped">
         <thead><tr>
@@ -665,6 +665,7 @@
   }
 
   function saveWl(fd) {
+    if (!isCurrentSnapshot('wl', fd)) return staleListResult();
     const del = fd.getAll('wlDelCB').map(String);
     const reserves = new Set(fd.getAll('wlReserveCB').map(String));
     S.wl = S.wl.filter(item => !del.includes(item.code));
