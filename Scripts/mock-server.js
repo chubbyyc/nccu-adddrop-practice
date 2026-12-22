@@ -648,6 +648,7 @@
   }
 
   function saveCsl(fd) {
+    if (S.stage !== 'overlap') return ok(msg('NON_OVERLAP_PERIOD', '目前非雙系統併行期間。'));
     if (!isCurrentSnapshot('csl', fd)) return staleListResult();
     const del = new Set(fd.getAll('cslDelCB').map(String));
     const reserves = new Set(fd.getAll('cslReserveCB').map(String));
@@ -720,6 +721,7 @@
   }
 
   function saveList(kind, fd) {
+    if (!isRegOpen()) return ok(msg('NON_REGISTER_PERIOD', '目前非加簽暨退課登記期間。'));
     const del = fd.getAll(kind + 'DelCB').map(String);
     if (del.length) {
       S[kind].filter(r => del.includes(r.code)).forEach(r => addLog(kind === 'cal' ? '加簽' : '退課', r.code, r.channel, '學生端刪除申請'));
@@ -732,6 +734,7 @@
   // 模擬下午 5:00 加退選遞補分發 [說明四-5]
   function runAllocation() {
     load();
+    if (S.stage !== 'overlap') return { summary: msg('NON_OVERLAP_PERIOD', '目前非雙系統併行期間。'), enrolled: [], blocked: [] };
     const queue = [
       ...S.csl.map(item => ({ ...item, from: 'csl' })),
       ...S.wl.map(item => ({ ...item, from: 'wl' })),
@@ -839,6 +842,7 @@
   }
 
   function confirmAdd(body) {
+    if (S.stage !== 'confirm') return ok(msg('NON_CONFIRM_PERIOD', '目前非學生確認期間。'));
     const r = S.cal.find(x => x.code === body.colSub && x.result === T.AGREE && x.confirm === 'pending');
     if (!r) return ok();
     const err = enrollCheck(r.code);
@@ -857,10 +861,24 @@
       window.dispatchEvent(new CustomEvent('practice:autoretried', { detail: { codes } }));
     }
   }
-  function drop(code) {
+  function drop(code, record) {
+    const index = S.selected.findIndex(s => s.code === code);
+    const waiting = new Map(S.cal.map(r => [r.code, r.confirm]));
+    const before = record && index >= 0 ? {
+      course: { ...S.selected[index] }, index, credits: totalCredits(),
+      selectedCodes: S.selected.map(s => s.code), autoAdds: [],
+    } : null;
     S.selected = S.selected.filter(s => s.code !== code);
     S.dropDone++;
-    return retryAutoAdds();
+    const retried = retryAutoAdds();
+    if (before) {
+      before.autoAdds = retried.map(code => ({
+        code, confirm: waiting.get(code), reviewVersion: S.cal.find(r => r.code === code).reviewVersion || 0,
+        selected: { ...S.selected.find(s => s.code === code) },
+      }));
+      record.undoDrop = before;
+    }
+    return retried;
   }
   // 核定即加簽、但因衝堂／學分上限／課程額滿暫時無法加上的科目，排除條件或名額釋出後自動重試 [說明]
   function retryAutoAdds() {
@@ -894,9 +912,10 @@
   }
 
   function confirmDelete(body) {
+    if (S.stage !== 'confirm') return ok(msg('NON_CONFIRM_PERIOD', '目前非學生確認期間。'));
     const r = S.cdl.find(x => x.code === body.colSub && x.result === T.AGREE && x.confirm === 'pending');
     if (!r) return ok();
-    const retried = drop(r.code);
+    const retried = drop(r.code, r);
     r.confirm = T.DROP_OK;
     save();
     emitAutoRetried(retried);
@@ -1022,6 +1041,7 @@
     if (!r) return { changed: false, retried: [] };
     const c = C(code);
     let retried = [];
+    r.reviewVersion = (r.reviewVersion || 0) + 1;
     if (!approve) { r.result = T.DISAGREE; r.confirm = ''; return { changed: true, retried }; }
     r.result = T.AGREE;
     if (kind === 'cal' && c.addConfirm === '核定即加簽') {
@@ -1033,7 +1053,7 @@
         r.confirm = err === 'over' ? T.ADD_OVER : err === 'clash' ? T.WAIT_CLASH : T.WAIT_CREDIT;
       }
     } else if (kind === 'cdl' && c.dropConfirm === '核定即退課') {
-      retried = drop(code); r.confirm = T.DROP_OK;
+      retried = drop(code, r); r.confirm = T.DROP_OK;
     } else {
       r.confirm = 'pending';
     }
@@ -1063,19 +1083,63 @@
       emitAutoRetried(retried);
     }
   }
+  function planUndoReview(kind, code) {
+    const r = (S[kind] || []).find(x => x.code === code && x.result);
+    if (!r) return { allowed: false, message: '找不到可撤銷的審核紀錄。' };
+    const plan = { allowed: true, record: r, autoAdds: [], message: '撤銷後會回到尚未審核。' };
+    if (kind === 'cal' && r.confirm === T.ADD_OK && (!isSelected(code) || S.cdl.some(x => x.code === code))) {
+      return { allowed: false, message: '這門加簽課程之後已有退課異動或申請，請先處理後續異動或重設練習。' };
+    }
+    if (kind !== 'cdl' || r.confirm !== T.DROP_OK) return plan;
+    const undo = r.undoDrop;
+    if (!undo) return { allowed: false, message: '這筆退課來自舊版紀錄，缺少完整還原資料。請重新載入情境包或重設練習後再演練。' };
+    if (isSelected(code)) return { allowed: false, message: '原課已重新選上，無法再撤銷這筆退課。' };
+    for (const added of undo.autoAdds) {
+      const current = S.cal.find(x => x.code === added.code);
+      const selected = S.selected.find(x => x.code === added.code);
+      // 使用者已先撤銷相依的加簽審核，不必再次扣除或覆寫其結果。
+      if (current && !selected && (!current.result || current.result === T.DISAGREE)) continue;
+      if (!current || current.confirm !== T.ADD_OK || (current.reviewVersion || 0) !== added.reviewVersion || JSON.stringify(selected) !== JSON.stringify(added.selected)) {
+        return { allowed: false, message: `${label(added.code)} 在退課後已有其他異動，無法安全回滾。請先重設練習或重新載入情境包。` };
+      }
+      plan.autoAdds.push(added);
+    }
+    const rollingBack = new Set(plan.autoAdds.map(x => x.code));
+    const remaining = S.selected.filter(x => !rollingBack.has(x.code));
+    if (remaining.some(x => !undo.selectedCodes.includes(x.code) && clash(code, x.code))) {
+      return { allowed: false, message: '還原原課會與後續選上的課程衝堂，無法撤銷。請先處理後續異動或重設練習。' };
+    }
+    const restoredCredits = remaining.reduce((sum, x) => sum + credit(x.code), 0) + credit(code);
+    if (restoredCredits > Math.max(CREDIT_MAX, undo.credits)) {
+      return { allowed: false, message: '還原原課會超過學分上限，無法撤銷。請先處理後續異動或重設練習。' };
+    }
+    plan.selected = remaining.slice();
+    plan.selected.splice(Math.min(undo.index, plan.selected.length), 0, { ...undo.course });
+    plan.message = `撤銷將還原 ${label(code)}` + (plan.autoAdds.length
+      ? `，並回滾本次退課觸發的 ${plan.autoAdds.length} 門自動加簽。` : '。');
+    return plan;
+  }
+  function previewUndoReview(kind, code) {
+    load();
+    const plan = planUndoReview(kind, code);
+    return { allowed: plan.allowed, message: plan.message };
+  }
   function undoReview(kind, code) {
     load();
-    const r = S[kind].find(x => x.code === code && x.result);
-    if (!r) return false;
+    const plan = planUndoReview(kind, code);
+    if (!plan.allowed) return false;
+    const r = plan.record;
     if (kind === 'cal' && r.confirm === T.ADD_OK) {
       S.selected = S.selected.filter(s => s.code !== code);
       S.addDone = Math.max(0, S.addDone - 1);
     } else if (kind === 'cdl' && r.confirm === T.DROP_OK) {
-      if (!isSelected(code)) {
-        S.selected.push({ code, channel: '原選課程', room: '', reserve: true, note: '' });
-      }
+      S.selected = plan.selected;
+      plan.autoAdds.forEach(added => { S.cal.find(x => x.code === added.code).confirm = added.confirm; });
+      S.addDone = Math.max(0, S.addDone - plan.autoAdds.length);
       S.dropDone = Math.max(0, S.dropDone - 1);
     }
+    delete r.undoDrop;
+    r.reviewVersion = (r.reviewVersion || 0) + 1;
     r.result = '';
     r.confirm = '';
     save();
@@ -1209,6 +1273,7 @@
     reviewAll,
     undoReview,
     previewApproveOutcome,
+    previewUndoReview,
     loadPreset,
     toggleTimetablePreview,
     setStage,

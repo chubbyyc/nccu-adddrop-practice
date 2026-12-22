@@ -619,6 +619,92 @@ async function main() {
     assert.strictEqual(store.get().csl[1].reserve, true);
   });
 
+  await test('v1.4: undo a drop restores original metadata and reverses dependent automatic adds', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    const original = JSON.stringify(store.get().selected.find(x => x.code === '101067021'));
+    await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    assert(store.get().selected.some(x => x.code === '101067011'));
+    assert(store.undoReview('cdl', '101067021'));
+    const restored = store.get();
+    assert(!restored.selected.some(x => x.code === '101067011'), 'dependent automatic add must roll back');
+    assert.strictEqual(JSON.stringify(restored.selected.find(x => x.code === '101067021')), original);
+    assert.strictEqual(restored.addDone, 0);
+    assert.strictEqual(restored.dropDone, 0);
+    assert(restored.cal.find(x => x.code === '101067011').confirm.includes('衝堂'));
+  });
+
+  await test('v1.4: unsafe drop undo keeps later course changes and counters intact', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    const row = store.get().selected.findIndex(x => x.code === '101067011') + 1;
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: await snapshotForm(c, '_CoursesSelected', { ['csDropCB' + row]: 'true' }) });
+    const before = JSON.stringify(store.get());
+    assert.strictEqual(store.previewUndoReview('cdl', '101067021').allowed, false);
+    assert.strictEqual(store.undoReview('cdl', '101067021'), false);
+    assert.strictEqual(JSON.stringify(store.get()), before);
+  });
+
+  await test('v1.4: dependent add can be undone first, then the original drop can be restored safely', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    const original = JSON.stringify(store.get().selected);
+    await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    assert(store.undoReview('cal', '101067011'));
+    assert(store.previewUndoReview('cdl', '101067021').allowed);
+    assert(store.undoReview('cdl', '101067021'));
+    assert.strictEqual(JSON.stringify(store.get().selected), original);
+    assert.strictEqual(store.get().addDone + store.get().dropDone, 0);
+    assert.strictEqual(store.get().cal.find(x => x.code === '101067011').result, '');
+  });
+
+  await test('v1.4: delayed confirmation requests cannot mutate courses after a stage change', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    const request = c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    store.setStage('review');
+    const before = JSON.stringify(store.get());
+    const late = await (await request).json();
+    assert(late.alertMessage.includes('非學生確認期間'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    for (const stage of ['overlap', 'register', 'review']) {
+      store.setStage(stage);
+      const snapshot = JSON.stringify(store.get());
+      const add = await (await c.fetch('/RegCourseMVCD/Main/confirmCourseAdd', { body: JSON.stringify({ colSub: '101067011' }) })).json();
+      assert(add.alertMessage.includes('非學生確認期間'));
+      assert.strictEqual(JSON.stringify(store.get()), snapshot);
+    }
+  });
+
+  await test('v1.4: registration deletion and allocation respect their allowed stages', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('overlap-swap-ready');
+    store.setStage('confirm');
+    const before = JSON.stringify(store.get());
+    for (const kind of ['cal', 'cdl']) {
+      const code = store.get()[kind][0].code;
+      const result = await (await c.fetch('/RegCourseMVCD/Main/' + (kind === 'cal' ? 'saveCourseAddingList' : 'saveCourseDeletingList'), { body: new c.FormData({ [kind + 'DelCB']: code }) })).json();
+      assert(result.alertMessage.includes('非加簽暨退課登記期間'));
+    }
+    assert(store.runAllocation().summary.includes('併行'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    store.setStage('overlap');
+    assert.strictEqual(store.runAllocation().enrolled.length, 1);
+  });
+
+  await test('v1.4: old drop undo cannot overwrite a dependent add that was reviewed again', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
+    assert(store.undoReview('cal', '101067011'));
+    store.review('cal', '101067011', true);
+    assert(store.get().selected.some(x => x.code === '101067011'));
+    const before = JSON.stringify(store.get());
+    assert.strictEqual(store.undoReview('cdl', '101067021'), false);
+    assert.strictEqual(JSON.stringify(store.get()), before);
+  });
+
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);
 }
 

@@ -157,6 +157,45 @@ async function main() {
     assert((await query.locator('#rows').innerText()).includes('已在退課清單'));
     assert(!(await query.locator('#rows').innerText()).includes('已選上'));
   });
+  await test('teacher undo rolls back the original drop and its automatic add without a timetable clash', async (context, base) => {
+    const student = await context.newPage();
+    await student.goto(base + '/Main/RegSub.html');
+    await student.evaluate(() => PracticeStore.loadPreset('swap-retry'));
+    await student.reload();
+    await ready(student);
+    const original = await student.evaluate(() => JSON.stringify(PracticeStore.get().selected));
+    await student.locator('#cdlLoadBtn').click();
+    await student.locator('#cdlDiv a[onclick^="confirmCourseDelete"]').click();
+    await student.waitForFunction(() => PracticeStore.get().cal.some(x => x.code === '101067011' && x.confirm === '課程已成功加簽'));
+    const teacher = await context.newPage();
+    await teacher.goto(base + '/Teacher/index.html');
+    await teacher.locator('[data-kind="cdl"]').click();
+    await teacher.locator('[data-action="undo"][data-code="101067021"]').click();
+    assert.equal(await teacher.evaluate(() => JSON.stringify(PracticeStore.get().selected)), original);
+    assert.equal(await teacher.evaluate(() => PracticeStore.get().addDone + PracticeStore.get().dropDone), 0);
+    assert((await teacher.locator('#listDiv').innerText()).includes('尚未審核'));
+    await teacher.locator('[data-kind="cal"]').click();
+    assert((await teacher.locator('#listDiv').innerText()).includes('待完成加簽：衝堂'));
+  });
+
+  await test('confirmation from an old tab is rejected after another tab changes the stage', async (context, base) => {
+    const student = await context.newPage();
+    await student.goto(base + '/Main/RegSub.html');
+    await student.evaluate(() => PracticeStore.loadPreset('swap-retry'));
+    await student.reload();
+    await ready(student);
+    await student.locator('#cdlLoadBtn').click();
+    await student.locator('#cdlDiv a[onclick^="confirmCourseDelete"]').waitFor();
+    const teacher = await context.newPage();
+    await teacher.goto(base + '/Teacher/index.html');
+    await teacher.evaluate(() => PracticeStore.setStage('review'));
+    await student.locator('#practiceExternalUpdate').waitFor();
+    const before = await student.evaluate(() => JSON.stringify(PracticeStore.get()));
+    await student.locator('#cdlDiv a[onclick^="confirmCourseDelete"]').click();
+    await student.waitForFunction(() => document.getElementById('confirmMsgBody').innerText.includes('非學生確認期間'));
+    assert.equal(await student.evaluate(() => JSON.stringify(PracticeStore.get())), before);
+  });
+
   console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {

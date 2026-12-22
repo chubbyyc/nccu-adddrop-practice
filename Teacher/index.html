@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../Styles/style.css">
     <link rel="stylesheet" href="../Styles/table.css">
     <link rel="stylesheet" href="../Styles/tab.css">
-    <link rel="stylesheet" href="../Styles/practice.css?v=1.4.3">
+    <link rel="stylesheet" href="../Styles/practice.css?v=1.4.4">
 </head>
 <body>
     <nav class="navbar navbar-dark nav-bg px-5">
@@ -71,10 +71,10 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="../Scripts/data/courses.js"></script>
-    <script src="../Scripts/simulator-config.js?v=1.4.3"></script>
-    <script src="../Scripts/data/data.js?v=1.4.3"></script>
-    <script src="../Scripts/mock-server.js?v=1.4.3"></script>
-    <script src="../Scripts/practice-ui.js?v=1.4.3"></script>
+    <script src="../Scripts/simulator-config.js?v=1.4.4"></script>
+    <script src="../Scripts/data/data.js?v=1.4.4"></script>
+    <script src="../Scripts/mock-server.js?v=1.4.4"></script>
+    <script src="../Scripts/practice-ui.js?v=1.4.4"></script>
     <script>
         var kind = 'cal';
         var P = window.PracticeStore;
@@ -144,7 +144,15 @@
             var btn = e.target.closest('[data-action]');
             if (!btn) return;
             if (btn.dataset.action === 'undo') {
-                P.undoReview(kind, btn.dataset.code);
+                var undo = P.previewUndoReview(kind, btn.dataset.code);
+                if (!undo.allowed) {
+                    window.PracticeUI.showToast('無法撤銷審核', undo.message, 'warning');
+                    return;
+                }
+                if (!confirm(undo.message + '\n確定撤銷這筆審核嗎？')) return;
+                if (!P.undoReview(kind, btn.dataset.code)) {
+                    window.PracticeUI.showToast('無法撤銷審核', '資料已更新，請重新確認後再操作。', 'warning');
+                }
             } else {
                 P.review(kind, btn.dataset.code, btn.dataset.action === 'approve');
             }
