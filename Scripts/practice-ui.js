@@ -577,6 +577,74 @@
       </div>`;
   }
 
+  // ---------------- 一鍵情境包（5 大實戰情境） ----------------
+  const PRESETS = [
+    {
+      id: 'swap-retry',
+      title: '1. 衝堂換班＋退課後自動重試',
+      tag: '階段 3 學生確認',
+      trap: false,
+      desc: '已預設「101067011 詞選（核定即加簽）」因衝堂卡在待完成重試，「101067021 詞選（舊班）」已核定待確認退課。',
+      expect: '至退課清單確認退掉 101067021 → 加簽清單的 101067011 自動重試加簽成功，且兩張清單已異動數各自為 1。',
+    },
+    {
+      id: 'credit-cap-retry',
+      title: '2. 超過 25 學分上限 → 退課自動重試',
+      tag: '階段 3 學生確認',
+      trap: false,
+      desc: '目前已選 24 學分；「000219022 經濟學（核定即加簽，3 學分）」卡在「超過學分上限。退課成功後將自動重試。」。',
+      expect: '先到「課表」看預覽，再到退課清單確認退掉 101066001 語言學概論（降至 21 學分）→ 經濟學立即自動加簽成功！',
+    },
+    {
+      id: 'double-loss-trap',
+      title: '3. ⚠ 高風險「兩頭空」陷阱演練',
+      tag: '階段 2 教師審核',
+      trap: true,
+      desc: '已申請退課「206050002 行政學（核定即退課）」與加簽衝堂的「301040001 國際經貿法（學生確認）」。',
+      expect: '前往教師端按「行政學：同意」＋「國際經貿法：不同意」→ 行政學直接退掉且新課沒選上！可按「撤銷重審」反覆測試 4×3 組合。',
+      teacherLink: true,
+    },
+    {
+      id: 'quota-and-under-credit',
+      title: '4. 加簽 6 門額度已滿＋退課低於 12 學分下限',
+      tag: '階段 3 學生確認',
+      trap: false,
+      desc: '目前已達 6 門加簽額度且僅 12 學分；另有待確認加簽（206057001）與待確認退課（101066001）。',
+      expect: '點確認加簽會被擋下（額度上限）；點確認退課仍成功，但彈窗提醒「低於學分下限。」且頂部顯示紅字警告。',
+    },
+    {
+      id: 'overlap-swap-ready',
+      title: '5. 雙系統併行換班（一鍵就緒）',
+      tag: '階段 0 雙系統併行',
+      trap: false,
+      desc: '已取消舊班 101067021 保留勾選，並同時將新班 101067011 加入登記／加簽清單、舊班加入退課清單。',
+      expect: '切到「登記清單」直接點「模擬下午 5:00 遞補分發」，一次看懂擠退舊課＋自動移除加簽／退課申請＋雙紀錄寫入！',
+    },
+  ];
+
+  function renderPresetsTab() {
+    const cards = PRESETS.map(p => `
+      <div class="practice-preset-card mb-3 ${p.trap ? 'is-trap' : ''}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="fw-bold">${esc(p.title)}</div>
+          <span class="badge ${p.trap ? 'bg-danger' : 'bg-secondary'} text-nowrap">${esc(p.tag)}</span>
+        </div>
+        <div class="small text-muted mt-1">${esc(p.desc)}</div>
+        <div class="small mt-2"><strong>預期觀察：</strong>${esc(p.expect)}</div>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <button type="button" class="btn btn-sm ${p.trap ? 'btn-danger' : 'btn-primary'}" data-load-preset="${esc(p.id)}">
+            <i class="fa-solid fa-play me-1"></i>載入此情境
+          </button>
+          ${p.teacherLink ? '<a class="btn btn-sm btn-outline-secondary" href="../Teacher/index.html"><i class="fa-solid fa-chalkboard-user me-1"></i>前往教師端</a>' : ''}
+        </div>
+      </div>`).join('');
+    return `
+      <div class="alert alert-warning small py-2 mb-3">
+        <strong>注意：</strong>載入情境包會重置目前的練習資料（僅影響瀏覽器本機 <code>localStorage</code>），方便你 1 秒重現關鍵規則與邊界狀況。
+      </div>
+      ${cards}`;
+  }
+
   function injectGuideDrawer() {
     if (!isRegSubPage() || document.getElementById('practiceGuideDrawer')) return;
     const wrap = document.createElement('div');
@@ -597,6 +665,9 @@
               <button class="nav-link active" id="pg-missions-tab" data-bs-toggle="tab" data-bs-target="#pg-missions-pane" type="button" role="tab">互動練習任務</button>
             </li>
             <li class="nav-item" role="presentation">
+              <button class="nav-link" id="pg-presets-tab" data-bs-toggle="tab" data-bs-target="#pg-presets-pane" type="button" role="tab">一鍵情境包</button>
+            </li>
+            <li class="nav-item" role="presentation">
               <button class="nav-link" id="pg-matrix-tab" data-bs-toggle="tab" data-bs-target="#pg-matrix-pane" type="button" role="tab">衝堂 4×3 對照表</button>
             </li>
             <li class="nav-item" role="presentation">
@@ -605,6 +676,7 @@
           </ul>
           <div class="tab-content">
             <div class="tab-pane fade show active" id="pg-missions-pane" role="tabpanel"></div>
+            <div class="tab-pane fade" id="pg-presets-pane" role="tabpanel">${renderPresetsTab()}</div>
             <div class="tab-pane fade" id="pg-matrix-pane" role="tabpanel"></div>
             <div class="tab-pane fade" id="pg-timeline-pane" role="tabpanel">${renderTimelineTab()}</div>
           </div>
@@ -615,6 +687,13 @@
     // 委派點擊與選單事件（避免內嵌字串逃脫風險）
     const drawer = document.getElementById('practiceGuideDrawer');
     drawer.addEventListener('click', function (e) {
+      const preset = e.target.closest('[data-load-preset]');
+      if (preset && window.practiceLoadPreset) {
+        if (confirm('要清除目前練習紀錄並載入此情境包嗎？')) {
+          window.practiceLoadPreset(preset.dataset.loadPreset);
+        }
+        return;
+      }
       const sw = e.target.closest('[data-switch-stage]');
       if (sw && window.practiceSetStage) {
         window.practiceSetStage(sw.dataset.switchStage);
@@ -763,12 +842,46 @@
     el.textContent = `${sem}開放線上填問卷的科目數共8科、所填問卷份數共8份、初選加點總計800點。初選分發學分上限${cMax}學分，本學期修習學分上限${cMax}學分、下限${cMin}學分。`;
   }
 
+  const FOOTER_KEY = 'nccu-practice-footer-collapsed';
+  function syncFooterOffset() {
+    const footer = document.getElementById('practiceFooter');
+    if (!footer) return;
+    const h = Math.ceil(footer.getBoundingClientRect().height);
+    document.body.style.paddingBottom = `${h + 16}px`;
+    const toast = document.getElementById('practiceToastContainer');
+    if (toast) toast.style.bottom = `${h + 12}px`;
+  }
+  function initFooterToggle() {
+    const footer = document.getElementById('practiceFooter');
+    const btn = document.getElementById('togglePracticeFooterBtn');
+    if (!footer || !btn) return;
+    const saved = sessionStorage.getItem(FOOTER_KEY);
+    const shouldCollapse = saved === '1' || (saved === null && window.innerWidth < 768);
+    footer.classList.toggle('is-footer-collapsed', shouldCollapse);
+    btn.textContent = shouldCollapse ? '展開控制列' : '收合控制列';
+    btn.setAttribute('aria-expanded', shouldCollapse ? 'false' : 'true');
+    syncFooterOffset();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => syncFooterOffset()).observe(footer);
+    }
+    window.addEventListener('resize', syncFooterOffset);
+    btn.addEventListener('click', function () {
+      const collapsed = footer.classList.toggle('is-footer-collapsed');
+      sessionStorage.setItem(FOOTER_KEY, collapsed ? '1' : '0');
+      this.textContent = collapsed ? '展開控制列' : '收合控制列';
+      this.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      syncFooterOffset();
+      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(syncFooterOffset);
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     injectBanner();
     injectSpecModal();
     injectGuideDrawer();
     syncQuotaNotice();
     refreshLiveState();
+    initFooterToggle();
 
     window.addEventListener('practice:updated', refreshLiveState);
     window.addEventListener('storage', refreshLiveState);
@@ -783,5 +896,5 @@
     });
   });
 
-  window.PracticeUI = { refresh: refreshLiveState, showToast };
+  window.PracticeUI = { refresh: refreshLiveState, showToast, syncFooterOffset };
 })();

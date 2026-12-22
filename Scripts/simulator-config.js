@@ -10,11 +10,35 @@
     isDefenseCourse: function (course) {
       return Boolean(course && course.name && course.name.indexOf('全民國防') >= 0);
     },
+    parseSlots: function (time, days, periods) {
+      const out = new Set();
+      const dList = days || ['一', '二', '三', '四', '五', '六', '日'];
+      const pSet = new Set((periods || ['A', 'B', '1', '2', '3', '4', 'C', 'D', '5', '6', '7', '8', 'E', 'F', 'G', 'H']).map(p => (Array.isArray(p) ? p[0] : p)));
+      let day = null;
+      for (const ch of String(time || '')) {
+        if (dList.includes(ch)) day = ch;
+        else if (day && pSet.has(ch)) out.add(day + ch);
+      }
+      return out;
+    },
+    clashCourses: function (a, b, catalog, days, periods) {
+      if (!a || !b || a === b) return null;
+      const ca = catalog && catalog[a];
+      const cb = catalog && catalog[b];
+      if (!ca || !cb) return null;
+      const types = [];
+      const sa = window.SIMULATOR_CONFIG.parseSlots(ca.time, days, periods);
+      const sb = window.SIMULATOR_CONFIG.parseSlots(cb.time, days, periods);
+      if ([...sa].some(x => sb.has(x))) types.push('上課時間重疊');
+      if (String(a).slice(0, 6) === String(b).slice(0, 6) || ca.name === cb.name) types.push('科目衝堂');
+      else if (String(a).startsWith('002') && String(b).startsWith('002')) types.push('必修體育衝突');
+      return types.length ? types.join('；') : null;
+    },
 
     fullDemoCodes: ['002348001', '032002021'],
 
     meta: {
-      version: 'v1.2（封測參考版・完整功能）',
+      version: 'v1.3（封測參考版・完整互動演練）',
       betaDate: '2026/12/18',
       manualRef: '教務處〈115-2起加退選與加簽暨退課雙系統作業辦理期間及操作說明〉2026.12.16 v1',
       courseDataRef: '教務處課程測試資料（115.10.29，共 164 門課）＋ 13 門規則示範課（標記「規則示範」）',

@@ -1,0 +1,262 @@
+/**
+ * 政大選課練習模擬器 — 零依賴自動化驗證套件（Node.js 內建模組）
+ * 用法：node tests/verify-simulator.js
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+let passed = 0;
+async function test(name, fn) {
+  await fn();
+  passed++;
+  console.log(`  PASS  ${name}`);
+}
+
+function createSandbox() {
+  const storage = {};
+  const events = [];
+  let lastBlobText = '';
+  const ctx = {
+    console,
+    setTimeout: fn => fn(),
+    Blob: class { constructor(parts) { lastBlobText = parts.join(''); } },
+    URL: { createObjectURL: () => 'blob:mock' },
+    FormData: class {
+      constructor(e = {}) { this._e = e; }
+      get(k) { return this._e[k] ?? null; }
+      getAll(k) { return this._e[k] != null ? [].concat(this._e[k]) : []; }
+    },
+    Response: class {
+      constructor(body, init) { this._body = body; this.ok = true; this.headers = init && init.headers; }
+      text() { return Promise.resolve(this._body); }
+      json() { return Promise.resolve(JSON.parse(this._body)); }
+    },
+    CustomEvent: class { constructor(type, opts) { this.type = type; this.detail = opts && opts.detail; } },
+    localStorage: {
+      getItem: k => storage[k] ?? null,
+      setItem: (k, v) => { storage[k] = String(v); },
+      removeItem: k => { delete storage[k]; },
+    },
+    location: { reload: () => {} },
+    document: {
+      addEventListener: () => {},
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({ click: () => {}, href: '', download: '' }),
+    },
+    XMLHttpRequest: function () {},
+    _storage: storage,
+    _events: events,
+    _getLastBlobText: () => lastBlobText,
+  };
+  ctx.XMLHttpRequest.prototype = { open: () => {}, send: () => {} };
+  ctx.window = ctx;
+  ctx.window.fetch = () => Promise.reject(new Error('unexpected realFetch'));
+  ctx.window.dispatchEvent = ev => {
+    events.push({ type: ev.type, detail: ev.detail, persisted: storage['nccu-adddrop-practice-v3'] ? JSON.parse(storage['nccu-adddrop-practice-v3']) : null });
+  };
+
+  vm.createContext(ctx);
+  vm.runInContext(read('Scripts/data/courses.js'), ctx);
+  vm.runInContext(read('Scripts/simulator-config.js'), ctx);
+  vm.runInContext(read('Scripts/data/data.js'), ctx);
+  vm.runInContext(read('Scripts/mock-server.js'), ctx);
+  return ctx;
+}
+
+async function main() {
+  console.log('Running NCCU Add/Drop Simulator Verification Suite...\n');
+
+  const ctx = createSandbox();
+  const catalog = vm.runInContext('COURSE_CATALOG', ctx);
+  const P = ctx.window.PracticeStore;
+  const api = (name, body) => ctx.window.fetch('/RegCourseMVCD/Main/' + name, { body });
+
+  await test('Static: all course codes in practice-ui.js exist in merged catalog', () => {
+    const uiSrc = read('Scripts/practice-ui.js');
+    const codes = [...new Set(uiSrc.match(/\b\d{9}\b/g) || [])];
+    const missing = codes.filter(c => !catalog[c]);
+    assert.strictEqual(missing.length, 0, 'Missing codes: ' + missing.join(', '));
+  });
+
+  await test('Static: all local relative assets and links exist on disk', () => {
+    const htmlFiles = ['index.html', 'Home/Index.html', 'Main/RegSub.html', 'Teacher/index.html', 'Qry/index.html'];
+    const missing = [];
+    for (const hf of htmlFiles) {
+      const html = read(hf);
+      const dir = path.dirname(path.join(ROOT, hf));
+      const re = /(?:src|href)="([^"]+)"/g;
+      let m;
+      while ((m = re.exec(html))) {
+        const val = m[1];
+        if (/^(https?:|mailto:|javascript:|#|\/RegCourseMVCD\/)/i.test(val)) continue;
+        const resolved = path.resolve(dir, val.split('#')[0].split('?')[0]);
+        if (!fs.existsSync(resolved)) missing.push(`${hf} -> ${val}`);
+      }
+    }
+    assert.strictEqual(missing.length, 0, 'Missing paths: ' + missing.join(', '));
+    assert(fs.existsSync(path.join(ROOT, 'favicon.ico')), 'favicon.ico missing');
+    assert(fs.existsSync(path.join(ROOT, 'favicon.svg')), 'favicon.svg missing');
+  });
+
+  await test('Static: MISSIONS use SIMULATOR_CONFIG message constants', () => {
+    const uiSrc = read('Scripts/practice-ui.js');
+    const missionsBlock = uiSrc.slice(uiSrc.indexOf('const MISSIONS ='), uiSrc.indexOf('const MATRIX_ROWS ='));
+    assert(!missionsBlock.includes("'課程已成功加簽'"), 'Hardcoded ADD_OK in MISSIONS');
+    assert(!missionsBlock.includes("'退課成功'"), 'Hardcoded DROP_OK in MISSIONS');
+  });
+
+  await test('Core: csView displays 不得退選 note for 206050002', async () => {
+    P.reset();
+    const html = await (await api('_CoursesSelected')).text();
+    assert(html.includes('不得退選，可申請退課後洽開課單位或教師審核'));
+  });
+
+  await test('Core: swap-retry preset, 退選成功 modal, separate counts, and event-after-save', async () => {
+    ctx._events.length = 0;
+    assert(P.loadPreset('swap-retry'));
+    const dropRes = await (await api('confirmCourseDelete', JSON.stringify({ colSub: '101067021' }))).json();
+    assert(dropRes.alertMessage.includes('退選成功。'), dropRes.alertMessage);
+    const ev = ctx._events.find(e => e.type === 'practice:autoretried');
+    assert(ev, 'practice:autoretried should fire');
+    assert.strictEqual(ev.persisted.cdl.find(x => x.code === '101067021').confirm, '退課成功');
+    assert.strictEqual(ev.persisted.cal.find(x => x.code === '101067011').confirm, '課程已成功加簽');
+    const calHtml = await (await api('_CourseAddingList')).text();
+    const cdlHtml = await (await api('_CourseDeletingList')).text();
+    assert(calHtml.includes('已異動科目數 1'), 'cal count should be 1');
+    assert(cdlHtml.includes('已異動科目數 1'), 'cdl count should be 1');
+  });
+
+  await test('Core: conflict report includes 115 學年第 2 學期, 重疊節次, and sets downloadedConflicts', async () => {
+    P.loadPreset('swap-retry');
+    assert.strictEqual(P.get().downloadedConflicts, false);
+    ctx.window.practiceDownloadConflicts();
+    const txt = ctx._getLastBlobText();
+    assert(txt.includes('115 學年第 2 學期'), 'missing semester');
+    assert(txt.includes('重疊節次：三2,三3,三4'), 'missing overlap slots');
+    assert.strictEqual(P.get().downloadedConflicts, true);
+  });
+
+  await test('Core: completed course cannot be re-applied in same stage', async () => {
+    P.loadPreset('swap-retry');
+    await api('confirmCourseDelete', JSON.stringify({ colSub: '101067021' }));
+    P.setStage('register');
+    const reAdd = await (await api('addCourseAddingList', new ctx.FormData({ calAddTB: '101067011', calAddReasonTB: 'x' }))).json();
+    const reDrop = await (await api('addCourseDeletingList', new ctx.FormData({ cdlAddTB: '101067021', cdlAddReasonTB: 'x' }))).json();
+    assert(reAdd.alertMessage.includes('本階段已完成'));
+    assert(reDrop.alertMessage.includes('本階段已完成'));
+  });
+
+  await test('v1.2: dual-system overlap 17:00 allocation & priority reserve protection', () => {
+    P.reset();
+    P.setStage('overlap');
+    // Without unchecking reserve: blocked
+    const s0 = P.get();
+    s0.csl.push({ code: '101067011', reserve: false, note: '' });
+    ctx._storage['nccu-adddrop-practice-v3'] = JSON.stringify(s0);
+    const blocked = P.runAllocation();
+    assert.strictEqual(blocked.blocked.length, 1);
+
+    // Preset overlap-swap-ready: reserve already unchecked, cal & cdl seeded
+    assert(P.loadPreset('overlap-swap-ready'));
+    const ok = P.runAllocation();
+    assert.strictEqual(ok.enrolled.length, 1);
+    const st = P.get();
+    assert(st.selected.some(s => s.code === '101067011' && s.channel === '遞補分發'));
+    assert(!st.selected.some(s => s.code === '101067021'));
+    assert.strictEqual(st.cal.length, 0);
+    assert.strictEqual(st.cdl.length, 0);
+    assert(st.fdl.some(f => f.code === '101067021' && f.how.includes('擠退；遞補分發')));
+    assert.strictEqual(st.log.filter(l => l.how.includes('加退選分發成功')).length, 2);
+  });
+
+  await test('v1.2: PE full-course waitlist & releaseSeat persists before event', async () => {
+    P.reset();
+    ctx._events.length = 0;
+    await api('addCourseAddingList', new ctx.FormData({ calAddTB: '002348001', calAddReasonTB: '體育候補' }));
+    P.review('cal', '002348001', true);
+    assert.strictEqual(P.get().cal.find(r => r.code === '002348001').confirm, '核定同意，候補中：課程人數已額滿。');
+    P.releaseSeat('002348001');
+    const ev = ctx._events.find(e => e.type === 'practice:autoretried');
+    assert(ev && ev.persisted.cal.find(r => r.code === '002348001').confirm === '課程已成功加簽');
+  });
+
+  await test('v1.2: 6 rigid restrictions, grad/undergrad toggle, PE/defense 3-cap, reason charset', async () => {
+    P.reset();
+    for (const code of ['206075001', '921001001', '041999001', '781001001', '601999001', '206050091']) {
+      const r = await (await api('addCourseAddingList', new ctx.FormData({ calAddTB: code, calAddReasonTB: 'ok' }))).json();
+      assert.strictEqual(r.alertTag, '1', `${code} should be blocked`);
+    }
+    P.setLevel('grad');
+    assert.strictEqual(P.activeLimit(), 4);
+    const allowed = await (await api('addCourseAddingList', new ctx.FormData({ calAddTB: '921001001', calAddReasonTB: '碩班' }))).json();
+    assert.strictEqual(allowed.alertTag, '0');
+    const badReason = await (await api('addCourseAddingList', new ctx.FormData({ calAddTB: '206057001', calAddReasonTB: 'hi<script>' }))).json();
+    assert.strictEqual(badReason.alertTag, '1');
+    for (const c of ['003001001', '003002001', '003003001']) {
+      const r = await (await api('addCourseAddingList', new ctx.FormData({ calAddTB: c, calAddReasonTB: 'def' }))).json();
+      assert.strictEqual(r.alertTag, '0');
+    }
+    const def4 = await (await api('addCourseAddingList', new ctx.FormData({ calAddTB: '003004001', calAddReasonTB: 'def4' }))).json();
+    assert.strictEqual(def4.alertTag, '1');
+  });
+
+  await test('v1.3: credit-cap-retry preset auto-retries on drop & quota-and-under-credit triggers warnings', async () => {
+    assert(P.loadPreset('credit-cap-retry'));
+    assert.strictEqual(P.totalCredits(), 24);
+    assert.strictEqual(P.get().cal.find(r => r.code === '000219022').confirm, '核定同意，待完成加簽：超過學分上限。退課成功後將自動重試。');
+    await api('confirmCourseDelete', JSON.stringify({ colSub: '101066001' }));
+    assert.strictEqual(P.get().cal.find(r => r.code === '000219022').confirm, '課程已成功加簽');
+
+    assert(P.loadPreset('quota-and-under-credit'));
+    const addErr = await (await api('confirmCourseAdd', JSON.stringify({ colSub: '206057001' }))).json();
+    assert(addErr.alertMessage.includes('上限'), addErr.alertMessage);
+    const dropWarn = await (await api('confirmCourseDelete', JSON.stringify({ colSub: '101066001' }))).json();
+    assert(dropWarn.alertMessage.includes('低於學分下限。'), dropWarn.alertMessage);
+  });
+
+  await test('v1.3: teacher previewApproveOutcome & undoReview reverse instant drop cleanly', () => {
+    assert(P.loadPreset('double-loss-trap'));
+    assert(P.previewApproveOutcome('cdl', '206050002').includes('立即退選'));
+    P.review('cdl', '206050002', true);
+    assert(!P.get().selected.some(s => s.code === '206050002'));
+    assert.strictEqual(P.get().dropDone, 1);
+    assert(P.undoReview('cdl', '206050002'));
+    assert(P.get().selected.some(s => s.code === '206050002'));
+    assert.strictEqual(P.get().dropDone, 0);
+    assert.strictEqual(P.get().cdl.find(r => r.code === '206050002').result, '');
+  });
+
+  await test('v1.3: auditCoursesSelected report and stlView timetable conflict overlay', async () => {
+    assert(P.loadPreset('credit-cap-retry'));
+    const audit = await (await api('checkCoursesSelected')).json();
+    assert(audit.alertMessage.includes('24 學分') && audit.alertMessage.includes('待重試加簽 1 門'), audit.alertMessage);
+    assert(P.loadPreset('swap-retry'));
+    const stlHtml = await (await api('_StuTimeList')).text();
+    assert(stlHtml.includes('practiceStlPreviewCB') && stlHtml.includes('衝堂・待加簽') && stlHtml.includes('申請退課中'));
+    P.toggleTimetablePreview(false);
+    const plainHtml = await (await api('_StuTimeList')).text();
+    assert(!plainHtml.includes('衝堂・待加簽'));
+  });
+
+  await test('v1.3: shared SIMULATOR_CONFIG.clashCourses works across modules', () => {
+    const clashFn = ctx.window.SIMULATOR_CONFIG.clashCourses;
+    assert(clashFn('101067011', '101067021', catalog).includes('科目衝堂'));
+    assert(clashFn('002348001', '002362021', catalog).includes('必修體育衝突'));
+    assert.strictEqual(clashFn('002348001', '206050002', catalog), null);
+  });
+
+  console.log(`\n=== ALL ${passed} TESTS PASSED ===`);
+}
+
+main().catch(err => {
+  console.error('\nFAILED:', err);
+  process.exit(1);
+});

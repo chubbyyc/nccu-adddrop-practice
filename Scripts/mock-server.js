@@ -61,6 +61,7 @@
       downloadedConflicts: false,
       fullCourses: DEFAULT_FULL.slice(),
       allocationRan: false,
+      timetablePreview: true,
     };
   }
   function normalizeState(raw) {
@@ -78,6 +79,7 @@
     merged.fullCourses = Array.isArray(raw.fullCourses) ? raw.fullCourses : DEFAULT_FULL.slice();
     merged.downloadedConflicts = Boolean(raw.downloadedConflicts);
     merged.allocationRan = Boolean(raw.allocationRan);
+    merged.timetablePreview = raw.timetablePreview !== false;
     return merged;
   }
   let S;
@@ -109,6 +111,7 @@
   const isRegOpen = () => S.stage === 'register' || S.stage === 'overlap';
 
   function slots(time) {
+    if (CFG.parseSlots) return CFG.parseSlots(time, DAYS, PERIODS);
     const out = new Set(); let day = null;
     for (const ch of time || '') {
       if (DAYS.includes(ch)) day = ch;
@@ -119,6 +122,7 @@
   // 衝堂：上課時間重疊、科目名稱相同（前六碼相同）、必修體育（002）[程式][說明]
   // 回傳衝堂類型文字（取自「加簽衝堂科目檢視」與確認視窗截圖 [說明]），不衝堂回傳 null
   function clash(a, b) {
+    if (CFG.clashCourses) return CFG.clashCourses(a, b, COURSE_CATALOG, DAYS, PERIODS);
     if (a === b) return null;
     const types = [];
     const sa = slots(C(a)?.time), sb = slots(C(b)?.time);
@@ -389,14 +393,61 @@
   }
 
   function stlView() {
-    const grid = {};
-    S.selected.forEach(s => slots(C(s.code)?.time).forEach(k => { grid[k] = s; }));
-    const body = PERIODS.map(([p, label]) => `<tr><td class="text-center align-middle">${label}</td>${DAYS.map(d => {
-      const s = grid[d + p];
-      return s ? `<td>${esc(C(s.code).name)} [${credit(s.code).toFixed(2)}] (${esc(s.room || '')})</td>` : '<td></td>';
+    const preview = S.timetablePreview !== false;
+    const droppingCodes = new Set(S.cdl.filter(r => r.confirm !== T.DROP_OK && r.result !== T.DISAGREE).map(r => r.code));
+    const pendingAdds = preview
+      ? S.cal.filter(r => r.confirm !== T.ADD_OK && r.result !== T.DISAGREE)
+      : [];
+
+    const enrolledGrid = {};
+    S.selected.forEach(s => slots(C(s.code)?.time).forEach(k => {
+      if (!enrolledGrid[k]) enrolledGrid[k] = [];
+      enrolledGrid[k].push(s);
+    }));
+    const pendingGrid = {};
+    pendingAdds.forEach(r => slots(C(r.code)?.time).forEach(k => {
+      if (!pendingGrid[k]) pendingGrid[k] = [];
+      pendingGrid[k].push(r);
+    }));
+
+    const toolbar = `
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 mb-1 px-1">
+        <div class="form-check form-switch mb-0 small">
+          <input class="form-check-input" type="checkbox" id="practiceStlPreviewCB" ${preview ? 'checked' : ''} onchange="practiceToggleTimetablePreview(this.checked)">
+          <label class="form-check-label fw-semibold" for="practiceStlPreviewCB">顯示待加簽／待退課衝堂預覽</label>
+        </div>
+        <div class="d-flex flex-wrap gap-2 small">
+          <span class="stl-legend stl-legend-enrolled">已選上</span>
+          <span class="stl-legend stl-legend-dropping">申請退課中</span>
+          <span class="stl-legend stl-legend-pending">待加簽</span>
+          <span class="stl-legend stl-legend-conflict">⚠ 衝堂衝突</span>
+        </div>
+      </div>`;
+
+    const body = PERIODS.map(([p, label]) => `<tr><td class="text-center align-middle small">${label}</td>${DAYS.map(d => {
+      const key = d + p;
+      const enr = enrolledGrid[key] || [];
+      const pnd = pendingGrid[key] || [];
+      if (!preview) {
+        const s = enr[0];
+        return s ? `<td>${esc(C(s.code).name)} [${credit(s.code).toFixed(2)}] (${esc(s.room || '')})</td>` : '<td></td>';
+      }
+      const hasConflict = (enr.length + pnd.length) > 1;
+      const parts = [];
+      enr.forEach(s => {
+        const isDropping = droppingCodes.has(s.code);
+        const cls = isDropping ? 'stl-cell-item stl-dropping' : (hasConflict ? 'stl-cell-item stl-conflict-base' : 'stl-cell-item stl-enrolled');
+        parts.push(`<div class="${cls}">${esc(C(s.code)?.name || s.code)} [${credit(s.code).toFixed(1)}]${s.room ? ` <span class="text-muted">(${esc(s.room)})</span>` : ''}${isDropping ? ' <span class="badge bg-warning text-dark">申請退課中</span>' : ''}</div>`);
+      });
+      pnd.forEach(r => {
+        const cls = hasConflict ? 'stl-cell-item stl-conflict' : 'stl-cell-item stl-pending';
+        const tag = hasConflict ? '⚠ 衝堂・待加簽' : '待加簽';
+        parts.push(`<div class="${cls}"><span class="badge ${hasConflict ? 'bg-danger' : 'bg-primary'} me-1">${tag}</span>${esc(C(r.code)?.name || r.code)}</div>`);
+      });
+      return `<td class="${hasConflict ? 'stl-cell-has-conflict' : ''}">${parts.join('')}</td>`;
     }).join('')}</tr>`).join('');
-    return `
-    <div class="table-responsive my-3">
+    return toolbar + `
+    <div class="table-responsive my-2">
       <table class="table table-bordered" style="table-layout: fixed;">
         <thead><tr class="text-center"><th></th>${DAYS.map(d => `<th>星期${d}</th>`).join('')}</tr></thead>
         <tbody>${body}</tbody>
@@ -791,6 +842,39 @@
     return ok(`${label(r.code)} --> ${T.DROP_MODAL_OK}。\n${totalCredits() < CREDIT_MIN ? T.CREDIT_UNDER : T.CREDIT_OK}`);
   }
 
+  // 真實檢核選課狀態（學分上下限、衝堂、學制額度、待處理與候補科目）
+  function auditCoursesSelected() {
+    const cr = totalCredits();
+    const stu = activeStudent();
+    const lim = activeLimit();
+    const lines = [
+      `【課程檢核結果】`,
+      `學制系級：${stu.label}（${stu.dept}）`,
+      `已選課程：${S.selected.length} 門，合計 ${cr} 學分（上限 ${CREDIT_MAX}／下限 ${CREDIT_MIN}）`,
+      `加簽額度：已使用 ${S.addDone} / ${lim} 門（退課已異動 ${S.dropDone} 門，不佔加簽額度）`,
+    ];
+    if (cr < CREDIT_MIN) lines.push(`⚠ 目前學分低於下限 ${CREDIT_MIN} 學分！若結算時仍低於下限，本學期學分成績皆不採計。`);
+    else if (cr > CREDIT_MAX) lines.push(`⚠ 目前學分超過上限 ${CREDIT_MAX} 學分！`);
+    else lines.push(`✓ 學分數符合規定範圍（${CREDIT_MIN}–${CREDIT_MAX} 學分）。`);
+
+    const clashes = [];
+    for (let i = 0; i < S.selected.length; i++) {
+      for (let j = i + 1; j < S.selected.length; j++) {
+        const reason = clash(S.selected[i].code, S.selected[j].code);
+        if (reason) clashes.push(`${S.selected[i].code} ↔ ${S.selected[j].code}（${reason}）`);
+      }
+    }
+    lines.push(clashes.length ? `⚠ 課表衝堂：${clashes.join('、')}` : '✓ 目前已選課表無衝堂。');
+
+    const pendingAdd = S.cal.filter(r => r.result === T.AGREE && r.confirm === 'pending').length;
+    const waitingAdd = S.cal.filter(r => r.confirm === T.WAIT_CLASH || r.confirm === T.WAIT_CREDIT || r.confirm === T.WAIT_FULL).length;
+    const pendingDrop = S.cdl.filter(r => r.result === T.AGREE && r.confirm === 'pending').length;
+    if (pendingAdd || waitingAdd || pendingDrop) {
+      lines.push(`待辦摘要：待確認加簽 ${pendingAdd} 門、候補／待重試加簽 ${waitingAdd} 門、待確認退課 ${pendingDrop} 門。`);
+    }
+    return ok(lines.join('\n'));
+  }
+
   // ---------------- 請求對應表 ----------------
   const ROUTES = {
     getCourseRole: () => ({ success: true, courseSelect: STAGES[S.stage].code, role: 'Student' }),
@@ -798,7 +882,7 @@
     getWaitingListCount: () => ({ success: true, total: S.wl.length }),
     getRegisterListCount: () => ({ success: true, total: S.csl.length }),
     LogoutOldUser: () => ({ success: true }),
-    checkCoursesSelected: () => ok(msg('CHECK_SELECTED_OK', '檢核完成。')), // [推測]
+    checkCoursesSelected: auditCoursesSelected,
     _CoursesSelected: csView,
     saveCoursesSelected,
     _CourseSelectingList: cslView,
@@ -848,6 +932,24 @@
   XMLHttpRequest.prototype.send = function () { if (!this._practiceSkip) return realSend.apply(this, arguments); };
 
   // ---------------- 教師端（示意頁）使用 ----------------
+  function previewApproveOutcome(kind, code) {
+    load();
+    const c = C(code);
+    if (!c) return '';
+    if (kind === 'cdl') {
+      return c.dropConfirm === '核定即退課'
+        ? '同意將立即退選（無法撤回）'
+        : '同意後待第 3 階段學生確認';
+    }
+    if (c.addConfirm !== '核定即加簽') return '同意後待第 3 階段學生確認';
+    const err = enrollCheck(code);
+    if (err === 'over') return '同意將超過加簽額度上限';
+    if (err === 'clash') return '同意將因衝堂進入待完成重試';
+    if (err === 'credit') return '同意將因超學分進入待完成重試';
+    if (isLimited(code) && S.fullCourses.includes(code)) return '同意將因額滿進入候補中';
+    return '同意將直接加入選課清單';
+  }
+
   function applyReview(kind, code, approve) {
     const r = S[kind].find(x => x.code === code && !x.result);
     if (!r) return { changed: false, retried: [] };
@@ -894,6 +996,79 @@
       emitAutoRetried(retried);
     }
   }
+  function undoReview(kind, code) {
+    load();
+    const r = S[kind].find(x => x.code === code && x.result);
+    if (!r) return false;
+    if (kind === 'cal' && r.confirm === T.ADD_OK) {
+      S.selected = S.selected.filter(s => s.code !== code);
+      S.addDone = Math.max(0, S.addDone - 1);
+    } else if (kind === 'cdl' && r.confirm === T.DROP_OK) {
+      if (!isSelected(code)) {
+        S.selected.push({ code, channel: '原選課程', room: '', reserve: true, note: '' });
+      }
+      S.dropDone = Math.max(0, S.dropDone - 1);
+    }
+    r.result = '';
+    r.confirm = '';
+    save();
+    return true;
+  }
+
+  // ---------------- 一鍵情境包（5 大實戰 Preset） ----------------
+  const PRESET_IDS = ['swap-retry', 'credit-cap-retry', 'double-loss-trap', 'quota-and-under-credit', 'overlap-swap-ready'];
+  function makeEntry(kind, code, reason, result, confirm) {
+    return {
+      code,
+      reason,
+      time: now(),
+      channel: kind === 'cal' ? '網頁登記加簽' : '網頁登記退課',
+      note: kind === 'cal' ? addNote(code) : dropNote(code),
+      result: result || '',
+      confirm: confirm || '',
+    };
+  }
+  function loadPreset(presetId) {
+    if (!PRESET_IDS.includes(presetId)) return false;
+    S = fresh();
+    if (presetId === 'swap-retry') {
+      S.stage = 'confirm';
+      S.cal.push(makeEntry('cal', '101067011', '換班改選陳英傑老師', T.AGREE, T.WAIT_CLASH));
+      S.cdl.push(makeEntry('cdl', '101067021', '換班退掉原班級', T.AGREE, 'pending'));
+    } else if (presetId === 'credit-cap-retry') {
+      S.stage = 'confirm';
+      S.selected.push({ code: '000604031', channel: '初選分發', room: '綜南270101', reserve: true, note: '' });
+      S.selected.push({ code: '206057001', channel: '初選分發', room: '綜南270312', reserve: true, note: '' });
+      S.cal.push(makeEntry('cal', '000219022', '超學分自動重試演練', T.AGREE, T.WAIT_CREDIT));
+      S.cdl.push(makeEntry('cdl', '101066001', '騰出學分空間', T.AGREE, 'pending'));
+    } else if (presetId === 'double-loss-trap') {
+      S.stage = 'review';
+      S.cal.push(makeEntry('cal', '301040001', '想改選同時段國際經貿法', '', ''));
+      S.cdl.push(makeEntry('cdl', '206050002', '退掉行政學（核定即退課高風險）', '', ''));
+    } else if (presetId === 'quota-and-under-credit') {
+      S.stage = 'confirm';
+      S.selected = [
+        { code: '206050002', channel: '必修灌檔', room: '綜南270311', reserve: true, note: '' },
+        { code: '206079001', channel: '必修灌檔', room: '綜南270312', reserve: true, note: '' },
+        { code: '101067021', channel: '初選分發', room: '研究250202', reserve: true, note: '' },
+        { code: '101066001', channel: '初選分發', room: '研究250205', reserve: true, note: '' },
+      ];
+      S.addDone = 6;
+      S.cal.push(makeEntry('cal', '206057001', '測試加簽額度上限', T.AGREE, 'pending'));
+      S.cdl.push(makeEntry('cdl', '101066001', '測試低於學分下限警告', T.AGREE, 'pending'));
+    } else if (presetId === 'overlap-swap-ready') {
+      S.stage = 'overlap';
+      const oldCourse = S.selected.find(s => s.code === '101067021');
+      if (oldCourse) oldCourse.reserve = false;
+      S.csl.push({ code: '101067011', reserve: false, note: '已取消原課保留，可立即模擬分發' });
+      S.tl.push('101067011');
+      S.cal.push(makeEntry('cal', '101067011', '雙系統併行備案', '', ''));
+      S.cdl.push(makeEntry('cdl', '101067021', '雙系統併行退舊班', '', ''));
+    }
+    save();
+    return true;
+  }
+
   function setStage(stage) {
     if (!STAGES[stage]) return;
     load();
@@ -906,6 +1081,12 @@
     S.level = level;
     save();
   }
+  function toggleTimetablePreview(enabled) {
+    load();
+    S.timetablePreview = Boolean(enabled);
+    save();
+    return S.timetablePreview;
+  }
   function resetAll() {
     localStorage.removeItem(STORE_KEY);
     load();
@@ -917,6 +1098,10 @@
     get: () => { load(); return S; },
     review,
     reviewAll,
+    undoReview,
+    previewApproveOutcome,
+    loadPreset,
+    toggleTimetablePreview,
     setStage,
     setLevel,
     activeLimit: () => { load(); return activeLimit(); },
@@ -930,10 +1115,11 @@
     slots,
     clash,
     STAGES,
+    PRESET_IDS,
     reset: resetAll,
   };
 
-  // ---------------- 練習版專用：切換階段、切換學制、模擬釋出名額、模擬分發、重設 ----------------
+  // ---------------- 練習版專用：切換階段、學制、課表預覽、情境包、釋出名額、分發、重設 ----------------
   window.practiceSetStage = function (stage) {
     setStage(stage);
     location.reload();
@@ -941,6 +1127,15 @@
   window.practiceSetLevel = function (level) {
     setLevel(level);
     location.reload();
+  };
+  window.practiceLoadPreset = function (presetId) {
+    if (!loadPreset(presetId)) return;
+    location.reload();
+  };
+  window.practiceToggleTimetablePreview = function (enabled) {
+    toggleTimetablePreview(enabled);
+    const stlDiv = document.getElementById('stlDiv');
+    if (stlDiv) stlDiv.innerHTML = stlView();
   };
   window.practiceReleaseSeat = function (code) {
     releaseSeat(code);
