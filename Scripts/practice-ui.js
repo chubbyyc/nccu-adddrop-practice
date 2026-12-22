@@ -911,6 +911,37 @@
     });
   }
 
+  function initExternalStateNotice() {
+    if (!isRegSubPage()) return;
+    const key = CFG.storageKey || 'nccu-adddrop-practice-v3';
+    let seen = localStorage.getItem(key);
+    const check = () => {
+      const current = localStorage.getItem(key);
+      if (current === seen) return;
+      seen = current;
+      if (document.getElementById('practiceExternalUpdate')) return;
+      const notice = document.createElement('div');
+      notice.id = 'practiceExternalUpdate';
+      notice.className = 'alert alert-warning m-3';
+      notice.setAttribute('role', 'alert');
+      const text = document.createElement('p');
+      text.textContent = '其他分頁已更新練習資料，目前清單可能過期。未送出的輸入仍保留在此頁；重新載入會清除這些輸入並同步最新資料。';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-warning';
+      button.textContent = '重新載入最新資料';
+      button.addEventListener('click', () => window.location.reload());
+      notice.append(text, button);
+      const nav = document.getElementById('mainNav');
+      if (nav) nav.insertAdjacentElement('afterend', notice);
+      else document.body.prepend(notice);
+    };
+    window.addEventListener('storage', e => { if (e.key === key || e.key === null) check(); });
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('practice:updated', () => { seen = localStorage.getItem(key); });
+  }
+
   // ---------------- 即時狀態列（頁尾）與任務進度同步 ----------------
   function refreshLiveState() {
     if (!window.PracticeStore) return;
@@ -1027,6 +1058,7 @@
     refreshLiveState();
     initFooterToggle();
     initQueryFill();
+    initExternalStateNotice();
 
     window.addEventListener('practice:updated', refreshLiveState);
     window.addEventListener('storage', refreshLiveState);

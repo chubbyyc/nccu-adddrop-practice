@@ -223,6 +223,12 @@
   const emptyBox = text => `
     <div class="mx-lg-1 px-4"><div class="border rounded bg-light text-center my-3" style="padding: 3.5rem 1rem;">${text}</div></div>`;
 
+  // 表單使用列序對應科目，必須拒絕從其他分頁更新前的清單送出的設定。
+  const listSnapshot = kind => JSON.stringify({ stage: S.stage, level: S.level, items: S[kind] });
+  const snapshotInput = kind => `<input type="hidden" name="practiceSnapshot" value="${esc(listSnapshot(kind))}">`;
+  const isCurrentSnapshot = (kind, fd) => fd.get('practiceSnapshot') === listSnapshot(kind);
+  const staleListResult = () => ok(msg('STALE_LIST', '清單已更新，本次設定未套用。請重新載入最新資料後再操作。'));
+
   function csView() {
     const rows = S.selected.map((s, i) => {
       const c = C(s.code) || {}, n = i + 1;
@@ -243,7 +249,7 @@
         <td>${esc(notes)}</td>
       </tr>`;
     }).join('');
-    return `
+    return snapshotInput('selected') + `
     <div class="table-responsive my-3">
       <table id="csTable" class="table regcourse-table table-striped table-sort table-arrows">
         <thead><tr>
@@ -275,7 +281,7 @@
            </button>
          </div>`
       : '';
-    if (!S.csl.length) return allocBar + emptyBox('目前尚未有任何資料。');
+    if (!S.csl.length) return snapshotInput('csl') + allocBar + emptyBox('目前尚未有任何資料。');
     const rows = S.csl.map((item, i) => {
       const c = C(item.code) || {};
       const limitStr = c.limit || '-';
@@ -297,7 +303,7 @@
         <td class="small">${esc(item.note || '')}</td>
       </tr>`;
     }).join('');
-    return allocBar + `
+    return snapshotInput('csl') + allocBar + `
     <div class="table-responsive my-3">
       <table id="cslTable" class="table regcourse-table table-striped">
         <thead><tr>
@@ -563,6 +569,7 @@
   }
 
   function saveCoursesSelected(fd) {
+    if (!isCurrentSnapshot('selected', fd)) return staleListResult();
     const blocked = [];
     const dropped = [];
     S.selected.forEach((s, i) => {
@@ -641,6 +648,7 @@
   }
 
   function saveCsl(fd) {
+    if (!isCurrentSnapshot('csl', fd)) return staleListResult();
     const del = new Set(fd.getAll('cslDelCB').map(String));
     const reserves = new Set(fd.getAll('cslReserveCB').map(String));
     // 欄位尾碼對應拖曳前的 data-id，欄位值才是新的志願序；刪除前先建立對照。

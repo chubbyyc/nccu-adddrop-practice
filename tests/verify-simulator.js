@@ -71,6 +71,15 @@ function createSandbox() {
   return ctx;
 }
 
+async function snapshotForm(ctx, view, fields = {}) {
+  const html = await (await ctx.fetch('/RegCourseMVCD/Main/' + view)).text();
+  const match = html.match(/name="practiceSnapshot" value="([^"]*)"/);
+  assert(match, 'Missing list snapshot in ' + view);
+  const value = match[1].replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) =>
+    ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[entity]));
+  return new ctx.FormData({ ...fields, practiceSnapshot: value });
+}
+
 async function main() {
   console.log('Running NCCU Add/Drop Simulator Verification Suite...\n');
 
@@ -104,6 +113,23 @@ async function main() {
     assert.strictEqual(missing.length, 0, 'Missing paths: ' + missing.join(', '));
     assert(fs.existsSync(path.join(ROOT, 'favicon.ico')), 'favicon.ico missing');
     assert(fs.existsSync(path.join(ROOT, 'favicon.svg')), 'favicon.svg missing');
+  });
+
+  await test('Static: inline JavaScript parses and all four pages share one custom asset cache version', () => {
+    const versions = new Set();
+    for (const file of ['Home/Index.html', 'Main/RegSub.html', 'Teacher/index.html', 'Qry/index.html']) {
+      const html = read(file);
+      for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+        new vm.Script(match[1], { filename: file });
+      }
+      const assets = [...html.matchAll(/(?:src|href)="([^"?]+(?:practice\.css|simulator-config\.js|mock-server\.js|practice-ui\.js|data\/data\.js))([^" ]*)"/g)];
+      assert(assets.length >= 3, 'Missing custom assets in ' + file);
+      for (const asset of assets) {
+        assert(/^\?v=\d+\.\d+(?:\.\d+)?$/.test(asset[2]), 'Missing cache version: ' + asset[1]);
+        versions.add(asset[2]);
+      }
+    }
+    assert.strictEqual(versions.size, 1, 'Custom asset cache versions differ between pages');
   });
 
   await test('Static: MISSIONS use SIMULATOR_CONFIG message constants', () => {
@@ -310,17 +336,17 @@ async function main() {
     for (const code of codes) await api('addCourseSelectingList', new ctx.FormData({ cslAddTB: code }));
     const html = await (await api('_CourseSelectingList')).text();
     assert(html.includes('<tbody id="cslSortable">') && html.includes('<tr data-id="3">'));
-    await api('saveCourseSelectingList', new ctx.FormData({
+    await api('saveCourseSelectingList', await snapshotForm(ctx, '_CourseSelectingList', {
       cslSeqDDL1: '3', cslSeqDDL2: '1', cslSeqDDL3: '2', cslReserveCB: codes[2],
     }));
     assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[1], codes[2], codes[0]].join(','));
     assert.strictEqual(P.get().csl[1].reserve, true);
-    await api('saveCourseSelectingList', new ctx.FormData({
+    await api('saveCourseSelectingList', await snapshotForm(ctx, '_CourseSelectingList', {
       cslSeqDDL1: '3', cslSeqDDL2: '2', cslSeqDDL3: '1', cslDelCB: codes[2], cslReserveCB: codes[0],
     }));
     assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[0], codes[1]].join(','));
     assert.strictEqual(P.get().csl[0].reserve, true);
-    await api('saveCourseSelectingList', new ctx.FormData({ cslSeqDDL1: '-1', cslSeqDDL2: 'NaN' }));
+    await api('saveCourseSelectingList', await snapshotForm(ctx, '_CourseSelectingList', { cslSeqDDL1: '-1', cslSeqDDL2: 'NaN' }));
     assert.strictEqual(P.get().csl.map(x => x.code).join(','), [codes[0], codes[1]].join(','));
   });
 
@@ -355,7 +381,7 @@ async function main() {
     const row = state.selected.findIndex(s => s.code === '101067021') + 1;
     form['csDropCB' + row] = 'true';
     ctx._events.length = 0;
-    const result = await (await api('saveCoursesSelected', new ctx.FormData(form))).json();
+    const result = await (await api('saveCoursesSelected', await snapshotForm(ctx, '_CoursesSelected', form))).json();
     assert(result.alertMessage.includes('已退選'));
     const event = ctx._events.find(e => e.type === 'practice:autoretried');
     assert(event && event.persisted.cal.some(r => r.code === '101067011' && r.confirm === '課程已成功加簽'));
@@ -364,7 +390,7 @@ async function main() {
     P.loadPreset('quota-and-under-credit');
     state = P.get();
     const dropRow = state.selected.findIndex(s => s.code === '101066001') + 1;
-    const low = await (await api('saveCoursesSelected', new ctx.FormData({ ['csDropCB' + dropRow]: 'true' }))).json();
+    const low = await (await api('saveCoursesSelected', await snapshotForm(ctx, '_CoursesSelected', { ['csDropCB' + dropRow]: 'true' }))).json();
     assert(low.alertMessage.includes('本學期修課之學分成績皆不採計'));
   });
 
@@ -507,7 +533,7 @@ async function main() {
     for (const key of ['csl', 'wl', 'cal', 'cdl', 'fdl', 'log']) assert.strictEqual(state[key].length, 0);
     assert.strictEqual(state.addDone + state.dropDone, 0);
     const snapshot = JSON.stringify(state.initialSelected);
-    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: new c.FormData({ csDropCB1: 'true' }) });
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' }) });
     assert.strictEqual(store.get().selected.length, 1);
     assert.strictEqual(JSON.stringify(store.get().initialSelected), snapshot);
     store.reset();
@@ -553,6 +579,44 @@ async function main() {
     assert.strictEqual(quiz.grade(new c.FormData()).missing, 6);
     assert.strictEqual(quiz.grade(new c.FormData({ ...correct, practiceQuiz0: '2' })).complete, false);
     assert.strictEqual(JSON.stringify(c.PracticeStore.get()), before);
+  });
+
+  await test('v1.4: stale selected rows cannot drop or change another course after external update', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    const old = await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' });
+    store.importInitialSchedule('101067011 206057001');
+    const before = JSON.stringify(store.get());
+    const stale = await (await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: old })).json();
+    assert(stale.alertMessage.includes('清單已更新'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    const missing = await (await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: new c.FormData({ csDropCB1: 'true' }) })).json();
+    assert(missing.alertMessage.includes('清單已更新'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    const fresh = await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' });
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: fresh });
+    assert.strictEqual(store.get().selected.map(x => x.code).join(','), '206057001');
+    const priorStage = await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' });
+    store.setStage('review');
+    const stage = await (await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: priorStage })).json();
+    assert(stage.alertMessage.includes('清單已更新'));
+    assert.strictEqual(store.get().selected.length, 1);
+  });
+
+  await test('v1.4: stale csl row IDs cannot reorder or overwrite reservations after replacement', async () => {
+    const c = createSandbox(), store = c.PracticeStore;
+    store.setStage('overlap');
+    const call = (route, body) => c.fetch('/RegCourseMVCD/Main/' + route, { body });
+    await call('addBatchCourseSelectingList', new c.FormData({ cslAddBatchTB: '101067011,002348001' }));
+    const old = await snapshotForm(c, '_CourseSelectingList', { cslSeqDDL1: '2', cslSeqDDL2: '1' });
+    await call('addBatchCourseSelectingList', new c.FormData({ cslAddBatchTB: '032002021,206057001' }));
+    const before = JSON.stringify(store.get());
+    const stale = await (await call('saveCourseSelectingList', old)).json();
+    assert(stale.alertMessage.includes('清單已更新'));
+    assert.strictEqual(JSON.stringify(store.get()), before);
+    const fresh = await snapshotForm(c, '_CourseSelectingList', { cslSeqDDL1: '2', cslSeqDDL2: '1', cslReserveCB: '032002021' });
+    await call('saveCourseSelectingList', fresh);
+    assert.strictEqual(store.get().csl.map(x => x.code).join(','), '206057001,032002021');
+    assert.strictEqual(store.get().csl[1].reserve, true);
   });
 
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);

@@ -15,12 +15,17 @@
 - **保存志願序**：拖曳排序可持久保存，並可同時刪除或調整保留設定。
 - **併行分發與自動重試**：額滿課程移入遞補清單並留下落選紀錄；自行退選後自動重試核定加簽，更新相關分頁並檢查最終學分。
 - **Qry 狀態聯動**：同步顯示已選上、已在加簽清單、已在退課清單，支援跨分頁與返回頁面更新，並可透過「帶入加簽／帶入登記」開啟學生端自動填入科號（申請仍須自行送出）。
-- **驗證**：零依賴測試擴充至 25 項，涵蓋匯入上限、排序、分發額滿、退選重試與 Qry 狀態。
+- **驗證**：零依賴測試擴充至 28 項，涵蓋匯入上限、排序、分發額滿、退選重試與 Qry 狀態。
 
 ### v1.4 個人課表與防踩雷練習
 - **我的課表**：於學生端「練習引導 & 衝堂對照表 → 我的課表」貼上九碼科號，先檢查學分與衝堂，再套用為初始課表。無效或已結束科號會擋下整批套用，重複科號會合併；目前僅支援本站課程目錄，學分採練習版設定。
 - 套用會清除目前演練紀錄並回到登記階段；「重設練習」保留自訂起點，五組情境包使用固定課表，「還原網站預設課表」可清除自訂起點。
 - **2 分鐘小測驗**：同一抽屜新增 6 題快問快答，涵蓋兩頭空、自動重試、學分下限、優先保留、額滿候補及異動額度，作答後可看解析或重新挑戰。
+
+### v1.4 跨分頁一致性與瀏覽器驗證
+- **過期清單保護**：選課設定與登記志願序帶有清單快照；其他分頁改動科目、階段或學制後，舊表單會被拒絕，避免列序錯位造成誤退選或錯誤排序。
+- **跨分頁提示**：學生端偵測其他分頁更新後保留尚未送出的輸入，顯示「重新載入最新資料」提示；重新載入才同步清單與階段。
+- **瀏覽器回歸 CI**：加入 3 組 Playwright 測試，涵蓋個人課表、小測驗、手機排版、Qry 帶入與教師／學生跨分頁；測試用 Bootstrap 和圖示字型使用鎖定版本的本機套件，無須連線 CDN。
 
 ### v1.3 互動體驗與自動化品質
 - **一鍵情境包（`Main/RegSub.html` 引導抽屜「一鍵情境包」分頁）**：內建 5 套實戰 Preset（衝堂換班自動重試、超過 25 學分上限自動重試、高風險「兩頭空」陷阱、加簽 6 門上限＋低於 12 學分警告、雙系統併行換班就緒）。
@@ -42,11 +47,21 @@
 ## 本機驗證指令
 
 ```bash
-for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js; do
+for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js tests/verify-browser.js; do
   node --check "$f" || exit 1
 done
 node tests/verify-simulator.js
 ```
+
+核心 Node 測試仍不需要安裝套件。要執行瀏覽器回歸測試：
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:browser
+```
+
+瀏覽器測試會自行啟動僅供測試的本機伺服器，結束時關閉。Linux 若缺少瀏覽器系統套件，可使用 `npx playwright install --with-deps chromium`。若已有 Chromium，可設定 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定執行檔。失敗截圖放在 `test-artifacts/`，不提交 Git。
 
 ## 日後如何同步最終正式版？
 

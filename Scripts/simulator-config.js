@@ -81,6 +81,7 @@
       OVERLAP_AUTO_REMOVED: { text: '加退選分發成功，自動移除線上加簽／退課申請', status: 'confirmed' },
 
       // --- 推測訊息（電算中心尚未公布原文） ---
+      STALE_LIST: { text: '清單已更新，本次設定未套用。請重新載入最新資料後再操作。', status: 'inferred' },
       NON_REGISTER_PERIOD: { text: '目前非加簽暨退課登記期間。', status: 'inferred' },
       COURSE_NOT_FOUND: { text: '查無此科目代碼。', status: 'inferred' },
       ALREADY_SELECTED: { text: '此科目已在您的選課清單中。', status: 'inferred' },

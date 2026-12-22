@@ -1,0 +1,165 @@
+/** Browser regression suite. Run npm ci, npx playwright install chromium, then npm run test:browser. */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const ROOT = path.resolve(__dirname, '..');
+const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
+const server = http.createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    const file = path.resolve(ROOT, '.' + (pathname === '/' ? '/index.html' : pathname));
+    if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return; }
+    const body = await fs.readFile(file);
+    res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' }).end(body);
+  } catch { res.writeHead(404).end(); }
+});
+let browser;
+async function main() {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+  let passed = 0;
+  async function test(name, run) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const errors = [];
+    context.on('page', page => {
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('dialog', dialog => dialog.accept());
+    });
+    // Use the same vendor versions as the HTML, from pinned dev dependencies; tests need no CDN.
+    await context.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) { await route.continue(); return; }
+      let asset;
+      if (url.href.startsWith('https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/')) {
+        asset = path.join(ROOT, 'node_modules/bootstrap/dist', url.pathname.split('/dist/')[1]);
+      } else if (url.href.startsWith('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/')) {
+        asset = path.join(ROOT, 'node_modules/@fortawesome/fontawesome-free', url.pathname.split('/6.6.0/')[1]);
+      }
+      if (!asset) { errors.push('Unexpected external request: ' + url.href); await route.abort(); return; }
+      await route.fulfill({ path: asset, contentType: mime[path.extname(asset)] || 'application/octet-stream' });
+    });
+    try {
+      await run(context, origin);
+      assert.deepEqual(errors, [], 'Browser runtime errors');
+      console.log('  PASS  ' + name);
+      passed++;
+    } catch (error) {
+      await fs.mkdir(path.join(ROOT, 'test-artifacts'), { recursive: true });
+      for (const [i, page] of context.pages().entries()) {
+        await page.screenshot({ path: path.join(ROOT, 'test-artifacts', `failure-${passed}-${i}.png`) }).catch(() => {});
+      }
+      throw error;
+    } finally { await context.close(); }
+  }
+  async function openGuide(page, tab) {
+    await page.locator('#openPracticeGuideBtn').click();
+    await page.locator(tab).click();
+  }
+  async function ready(page) { await page.waitForFunction(() => window.courseSelect); }
+
+  await test('custom schedule preview, reload, quiz, mobile layout, and default restore', async (context, base) => {
+    const page = await context.newPage();
+    await page.goto(base + '/Main/RegSub.html');
+    await ready(page);
+    await openGuide(page, '#pg-schedule-tab');
+    await page.locator('#practiceInitialCodes').fill('101067011, bad');
+    await page.locator('#practiceInitialPreviewBtn').click();
+    assert(await page.locator('#practiceInitialApplyBtn').isDisabled());
+    assert((await page.locator('#practiceInitialResult').innerText()).includes('九碼'));
+    await page.locator('#practiceInitialCodes').fill('101067011,101067021\n101067011');
+    await page.locator('#practiceInitialPreviewBtn').click();
+    assert((await page.locator('#practiceInitialResult').innerText()).includes('2 門課，共 6 學分'));
+    assert((await page.locator('#practiceInitialResult').innerText()).includes('科目衝堂'));
+    await page.locator('#practiceInitialCodes').fill('101067011');
+    assert(await page.locator('#practiceInitialApplyBtn').isDisabled());
+    await page.locator('#practiceInitialPreviewBtn').click();
+    await Promise.all([page.waitForEvent('load'), page.locator('#practiceInitialApplyBtn').click()]);
+    await ready(page);
+    assert.equal(await page.evaluate(() => PracticeStore.get().selected.length), 1);
+    await openGuide(page, '#pg-quiz-tab');
+    await page.locator('#practiceQuizForm button[type="submit"]').click();
+    assert((await page.locator('#practiceQuizResult').innerText()).includes('6 題未作答'));
+    for (const [i, value] of [1, 0, 1, 0, 1, 0].entries()) await page.locator(`#practiceQuiz${i}-${value}`).check();
+    await page.locator('#practiceQuizForm button[type="submit"]').click();
+    assert((await page.locator('#practiceQuizResult').innerText()).includes('答對 6 / 6 題'));
+    await page.locator('#practiceQuizForm button[type="reset"]').click();
+    assert.equal(await page.locator('#practiceQuizForm input:checked').count(), 0);
+    assert.equal(await page.locator('#practiceQuizResult').innerText(), '');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#pg-schedule-tab').click();
+    await page.waitForFunction(() => document.getElementById('pg-schedule-pane').classList.contains('show'));
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await Promise.all([page.waitForEvent('load'), page.locator('#practiceInitialDefaultBtn').click()]);
+    await ready(page);
+    assert.equal(await page.evaluate(() => PracticeStore.get().initialSelected), null);
+    assert.equal(await page.evaluate(() => PracticeStore.get().selected.length), 6);
+  });
+
+  await test('Qry shortcuts fill without submitting and survive a stage-change reload', async (context, base) => {
+    const page = await context.newPage();
+    await page.goto(base + '/Qry/index.html');
+    await page.locator('#q').fill('206057001');
+    await page.locator('a[href="../Main/RegSub.html?fillCal=206057001"]').click();
+    await page.waitForFunction(() => document.getElementById('calAddTB').value === '206057001');
+    assert.equal(await page.evaluate(() => PracticeStore.get().cal.length), 0);
+    assert(!page.url().includes('fillCal'));
+    await page.evaluate(() => PracticeStore.setStage('confirm'));
+    await page.goto(base + '/Qry/index.html');
+    await page.locator('#q').fill('101067011');
+    await page.locator('a[href="../Main/RegSub.html?fillCsl=101067011"]').click();
+    await page.waitForFunction(() => document.getElementById('cslAddTB').value === '101067011' && PracticeStore.get().stage === 'overlap');
+    assert.equal(await page.evaluate(() => PracticeStore.get().csl.length), 0);
+    assert(!page.url().includes('fillCsl'));
+  });
+
+  await test('teacher update preserves drafts, rejects stale row settings, and reload synchronizes lists', async (context, base) => {
+    const student = await context.newPage();
+    await student.goto(base + '/Main/RegSub.html');
+    await student.evaluate(() => PracticeStore.loadPreset('double-loss-trap'));
+    await student.reload();
+    await ready(student);
+    await student.waitForSelector('#csTable tbody tr');
+    const before = await student.locator('#csTable tbody tr').count();
+    await student.evaluate(() => {
+      window.oldSelectionForm = new FormData(document.getElementById('csForm'));
+      window.oldSelectionForm.set('csDropCB2', 'true');
+    });
+    await openGuide(student, '#pg-schedule-tab');
+    await student.locator('#practiceInitialCodes').fill('101067011');
+    const teacher = await context.newPage();
+    await teacher.goto(base + '/Teacher/index.html');
+    await teacher.locator('[data-kind="cdl"]').click();
+    await teacher.locator('[data-action="approve"][data-code="206050002"]').click();
+    await student.locator('#practiceGuideDrawer .btn-close').click();
+    await student.locator('#practiceExternalUpdate').waitFor({ state: 'visible' });
+    assert.equal(await student.locator('#practiceInitialCodes').inputValue(), '101067011');
+    assert.equal(await student.locator('#csTable tbody tr').count(), before, 'Do not erase drafts with an automatic reload');
+    const result = await student.evaluate(async () => {
+      const beforeState = JSON.stringify(PracticeStore.get());
+      const response = await (await fetch('/RegCourseMVCD/Main/saveCoursesSelected', { method: 'POST', body: window.oldSelectionForm })).json();
+      return { message: response.alertMessage, unchanged: beforeState === JSON.stringify(PracticeStore.get()) };
+    });
+    assert(result.message.includes('清單已更新'));
+    assert(result.unchanged);
+    await Promise.all([student.waitForEvent('load'), student.locator('#practiceExternalUpdate button').click()]);
+    await ready(student);
+    await student.waitForSelector('#csTable tbody tr');
+    assert.equal(await student.locator('#csTable tbody tr').count(), before - 1);
+    assert.equal(await student.locator('#practiceExternalUpdate').count(), 0);
+    const query = await context.newPage();
+    await query.goto(base + '/Qry/index.html');
+    await query.locator('#q').fill('206050002');
+    assert((await query.locator('#rows').innerText()).includes('已在退課清單'));
+    assert(!(await query.locator('#rows').innerText()).includes('已選上'));
+  });
+  console.log(`\n=== ALL ${passed} BROWSER TESTS PASSED ===`);
+}
+main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
+  if (browser) await browser.close();
+  if (server.listening) await new Promise(resolve => server.close(resolve));
+});

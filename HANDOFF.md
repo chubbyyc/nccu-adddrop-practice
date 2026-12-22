@@ -10,7 +10,7 @@
 - **目前版本**：`v1.4（封測參考版・完整互動演練）`
   - 已合併 PR #1、PR #2、PR #3（全部在 `chubbyyc/nccu-adddrop-practice`）
   - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 已建立 PR #4，最新結果請見 PR 檢查
-  - 自動化驗證套件（`tests/verify-simulator.js`）：`25 / 25 PASS`（本機）
+  - 自動化驗證套件（`tests/verify-simulator.js`）：`28 / 28 PASS`（另有 3 組瀏覽器測試）（本機）
 
 ## 2. 不可違反的邊界與慣例
 1. **官方原始檔案維持 0 diff**：**絕對不要修改**以下三個檔案（維持與 `upstream/main` 完全一致）：
@@ -31,11 +31,12 @@
 | `Scripts/mock-server.js` | 攔截 `/RegCourseMVCD/Main/*` 的 `fetch` 請求；實作 `localStorage` 狀態、四階段流程、併行遞補分發、自動重試、教師審核／預覽／撤銷重審、5 組一鍵情境包、課表衝堂預覽、`auditCoursesSelected` |
 | `Scripts/practice-ui.js` | 全站非官方聲明橫幅、`版本差異說明` 彈窗、`練習引導 & 衝堂對照表` 抽屜（含 `一鍵情境包`、`我的課表`、6 題小測驗、9 任務、4×3 對照表、三階段時程）、頁尾收合與 `ResizeObserver` 留白同步 |
 | `Styles/practice.css` | 練習版附加樣式（橫幅、對照表、課表衝堂覆蓋層、情境包卡片、頁尾收合） |
-| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.2`） |
-| `Home/Index.html` | 登入頁（非官方警告框＋`?v=1.4.2`） |
+| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.3`） |
+| `Home/Index.html` | 登入頁（非官方警告框＋`?v=1.4.3`） |
 | `Teacher/index.html` | 教師審核示意頁（批次同意／不同意、核定預覽、`撤銷重審`、1280px 無水平裁切） |
 | `Qry/index.html` | 課程查詢頁（`⋯` 雙語選課設定彈窗、示範課篩選、`與課表衝堂` 紅標與 `不與課表衝堂` 篩選） |
-| `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（25 項測試） |
+| `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（28 項測試） |
+| `tests/verify-browser.js` | Playwright 瀏覽器回歸（3 組） |
 | `.github/workflows/verify.yml` | push / PR 至 `main` 時逐檔 `node --check` 並執行測試 |
 
 ## 4. 後續待辦清單（v1.4+）
@@ -47,13 +48,21 @@
 4. `runAllocation`：額滿時移入 `S.wl`、寫入 `S.fdl`，保留原課與加退課申請；自行退選後先重試加簽，再儲存、派送事件並依最終學分警告。學生端同步更新加簽／退課分頁。
 5. Qry：依本機狀態顯示已選上／已在加簽清單／已在退課清單，支援 storage、pageshow 與本頁更新事件。已提供「帶入加簽／帶入登記」連結：以 `fillCal`／`fillCsl` query 帶入學生端，等待階段初始化後切換分頁並填入科號；需要切換階段時，重載後保留待填科號。成功帶入後移除 query，不自動送出申請。
 
-已新增 7 項回歸測試，總計 21 項。本次三個官方原始檔與 `upstream/main` 完全一致；HTML 自訂資源快取參數已升至 `?v=1.4.2`。目前工作分支為 `codex/v1.4-p0`，變更持續推送至 Fork 的 [PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4)。尚未合併或部署；未向 upstream 推送或發 PR。使用者已要求後續完成的工作一律推送至 PR，供跨電腦接續。
+P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原始檔與 `upstream/main` 完全一致；HTML 自訂資源快取參數已升至 `?v=1.4.3`。目前工作分支為 `codex/v1.4-p0`，變更持續推送至 Fork 的 [PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4)。尚未合併或部署；未向 upstream 推送或發 PR。使用者已要求後續完成的工作一律推送至 PR，供跨電腦接續。
 
 ### P1：v1.4 已完成
 - **自訂初始課表匯入**：抽屜「我的課表」分頁，貼上九碼科號後先預覽學分／衝堂。格式錯誤、查無科號或已結束課程會整批擋下；去除重複後可套用，即使學分超限或有衝堂也允許用來演練。
 - `PracticeStore.previewInitialSchedule(text)` 不寫入狀態；`importInitialSchedule(text)` 再次驗證，保留目前學制、清空演練紀錄並重回登記階段。自訂基準保存在同一 STORE_KEY 的 `initialSelected`；`reset()` 回到自訂基準，`restoreDefaultSchedule()` 清除基準並還原網站預設。五組情境包維持固定內容，載入情境包不會刪除自訂基準。
 - **2 分鐘防踩雷小測驗**：同一抽屜新增 6 題，包含兩頭空、核定即加簽自動重試、學分下限、優先保留、額滿候補及異動額度。全部作答後顯示分數與解析；可重新作答，不影響選課狀態。題目與計分在 `Scripts/practice-ui.js`，規則數字取自集中設定。
-- 新增 4 項 Node 回歸測試，總計 25 項；另以 Chromium 無頭瀏覽器檢查錯誤／有效匯入、預覽失效、套用重載、小測驗計分與重答、390px 手機排版及還原預設。HTML 自訂資源快取升至 `?v=1.4.2`，後續更動請繼續升版。
+- P1 階段新增 4 項 Node 回歸測試（當時共 25 項）；另以 Chromium 無頭瀏覽器檢查錯誤／有效匯入、預覽失效、套用重載、小測驗計分與重答、390px 手機排版及還原預設。HTML 自訂資源快取升至 `?v=1.4.3`，後續更動請繼續升版。
+
+### v1.4 整合檢查：已完成
+- 已重現跨分頁清單過期：另一分頁將課表改為 1 門，原學生分頁仍顯示舊的 6 門。
+- `csView`／`cslView` 提供 `practiceSnapshot` 隱藏欄位；`saveCoursesSelected`／`saveCsl` 在修改任何資料前檢查清單內容、階段與學制。缺少或過期快照會回傳 `messages.STALE_LIST`，不修改狀態。測試或外部工具直接呼叫這兩個路由時，需先取得最新部分畫面的快照。
+- 學生端透過 storage／focus／pageshow 偵測外部分頁更新並顯示重新載入提示，不自動清除草稿。同頁更新不觸發外部更新提示。
+- 核心 Node 測試共 28 項，新增 HTML 內嵌語法與四頁快取版本一致性檢查、過期退選及排序回歸。
+- `tests/verify-browser.js` 提供 3 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job，失敗截圖會上傳 artifact。
+- 開發依賴與鎖檔為 `package.json`／`package-lock.json`；執行 `npm ci`、`npx playwright install chromium`、`npm run test:browser`。核心 `node tests/verify-simulator.js` 仍為零依賴。
 
 ### P2：封測 → 正式版同步與上游 PR
 - 正式系統上線後，逐項核對 `Scripts/simulator-config.js` 內的 `meta`、`rules`、`fullDemoCodes` 以及標記 `status: 'inferred'` 的 `messages`；若有新版課程 Excel，可執行：
@@ -68,7 +77,7 @@
 git diff upstream/main -- Scripts/RegCourseMainScript.js Scripts/RegCoursePartialViewScript.js Scripts/data/courses.js
 
 # 逐檔語法檢查（注意：node --check 一次只能檢查一個檔案）
-for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js; do
+for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js tests/verify-browser.js; do
   node --check "$f" || exit 1
 done
 
