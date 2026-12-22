@@ -124,6 +124,66 @@
         return S.downloadedConflicts ? 'done' : 'progress';
       },
     },
+    {
+      id: 'dual-system-overlap',
+      title: '7. 雙系統併行換班＋17:00 遞補分發（第 4–6 天）',
+      goal: '演練同時在「登記清單」與「加簽清單」登記新班、「退課清單」登記舊班後，下午 5:00 分發成功如何自動移除兩邊申請並寫入異動紀錄。',
+      fills: [
+        { kind: 'csl', code: '101067011', reason: '', label: '填入登記清單：101067011 詞選' },
+        { kind: 'cal', code: '101067011', reason: '併行備案同時加簽新班', label: '填入加簽清單：101067011' },
+        { kind: 'cdl', code: '101067021', reason: '併行換班退舊班', label: '填入退課清單：101067021' },
+      ],
+      switchBtns: [{ stage: 'overlap', label: '切到 0 併行(第4-6天)' }],
+      steps: [
+        '切到「0 併行(第4-6天)」階段，先到「選課清單」取消 101067021 詞選的「優先保留本課程」勾選並按「儲存並執行目前設定」。',
+        '分別將 101067011 加入「登記清單」與「加簽清單」，並將 101067021 加入「退課清單」。',
+        '在「登記清單」點擊「模擬下午 5:00 遞補分發」，觀察新課選上、舊課擠退至「落退選清單」，且加簽／退課清單自動移除並寫入「加簽暨退課異動紀錄」！',
+      ],
+      status(S) {
+        const logs = S.log || [];
+        if (logs.some(l => l.how && l.how.includes('加退選分發成功'))) return 'done';
+        if ((S.csl || []).length || S.allocationRan) return 'progress';
+        return 'todo';
+      },
+    },
+    {
+      id: 'full-course-waitlist',
+      title: '8. 體育／大學英文額滿候補與釋出遞補',
+      goal: '模擬核定即加簽但「當下額滿」進入候補序，名額釋出後自動加簽成功。',
+      fills: [
+        { kind: 'cal', code: '002348001', reason: '練習體育額滿候補遞補', label: '填入額滿體育：002348001 跆拳道' },
+        { kind: 'cal', code: '032002021', reason: '練習大學英文額滿候補', label: '填入額滿英文：032002021 大學英文(二)' },
+      ],
+      steps: [
+        '登記 002348001 體育—跆拳道（規則示範，預設模擬額滿）或 032002021 大學英文（二）。',
+        '切換為授課教師按「同意」，再前往「3 學生確認」。',
+        '在加簽清單看到「核定同意，候補中：課程人數已額滿。」後，點「模擬釋出 1 名額」觀察自動加簽成功！',
+      ],
+      status(S) {
+        const targets = (S.cal || []).filter(x => x.code === '002348001' || x.code === '032002021');
+        if (!targets.length) return 'todo';
+        return targets.some(x => x.confirm === ADD_OK_TEXT) ? 'done' : 'progress';
+      },
+    },
+    {
+      id: 'rigid-and-level',
+      title: '9. 剛性限制阻擋＋碩博班 4 門上限切換',
+      goal: '體驗 6 項剛性限制被系統擋下，並切換學制觀察碩博合開課與 4 門額度變化。',
+      fills: [
+        { kind: 'cal', code: '921001001', reason: '測試碩博合開限制', label: '填入碩博課：921001001' },
+        { kind: 'cal', code: '781001001', reason: '測試781學程雙主修限制', label: '填入781學程課：781001001' },
+        { kind: 'cal', code: '206050091', reason: '測試正課連結實習課限制', label: '填入實習課：206050091' },
+      ],
+      levelBtns: [{ level: 'grad', label: '切換為碩博班（4門上限）' }],
+      steps: [
+        '在「學士班」身分下嘗試加簽 921001001（碩博合開）、781001001（781學程）或 206050091（連結實習課），確認皆被剛性限制擋下。',
+        '點「切換為碩博班（4門上限）」，確認頁尾上限變為 4 門且系級變為「公行碩一」，此時再次加簽 921001001 即可成功登記！',
+      ],
+      status(S) {
+        if ((S.cal || []).some(x => x.code === '921001001') || S.level === 'grad') return 'done';
+        return 'todo';
+      },
+    },
   ];
 
   // ---------------- 4×3 衝堂組合對照表資料（忠實重現 2026_12.16_v1.docx image24.png） ----------------
@@ -345,12 +405,15 @@
   let matrixState = { drop: 'auto', add: 'student', result: 'agree-disagree' };
 
   function renderMissionsHtml(S) {
-    const isReg = S.stage === 'register';
+    const isReg = S.stage === 'register' || S.stage === 'overlap';
     const stageNotice = isReg
       ? ''
-      : `<div class="alert alert-info py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
-           <span>目前在「${esc((window.PracticeStore.STAGES[S.stage] || {}).label || S.stage)}」階段，需切回「1 登記」才能送出加簽／退課申請。</span>
-           <button type="button" class="btn btn-sm btn-primary text-nowrap ms-2" data-switch-stage="register">切回 1 登記</button>
+      : `<div class="alert alert-info py-2 px-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+           <span>目前在「${esc((window.PracticeStore.STAGES[S.stage] || {}).label || S.stage)}」階段，需切回登記／併行階段才能送出申請。</span>
+           <span class="d-flex gap-1">
+             <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-switch-stage="overlap">切到 0 併行</button>
+             <button type="button" class="btn btn-sm btn-primary text-nowrap" data-switch-stage="register">切回 1 登記</button>
+           </span>
          </div>`;
     let doneCount = 0;
     const cards = MISSIONS.map(m => {
@@ -361,12 +424,23 @@
         : st === 'progress'
           ? '<span class="badge bg-warning text-dark">進行中</span>'
           : '<span class="badge bg-secondary">未開始</span>';
-      const fillBtns = m.fills.map(f =>
-        `<button type="button" class="btn btn-sm ${f.kind === 'cal' ? 'btn-outline-primary' : 'btn-outline-danger'}"
-          data-fill-kind="${esc(f.kind)}" data-fill-code="${esc(f.code)}" data-fill-reason="${esc(f.reason)}">
-          <i class="fa-solid fa-wand-magic-sparkles me-1"></i>${esc(f.label)}
+      const swBtns = (m.switchBtns || []).map(b =>
+        `<button type="button" class="btn btn-sm btn-warning" data-switch-stage="${esc(b.stage)}">
+          <i class="fa-solid fa-arrows-rotate me-1"></i>${esc(b.label)}
         </button>`
       ).join(' ');
+      const lvBtns = (m.levelBtns || []).map(b =>
+        `<button type="button" class="btn btn-sm btn-dark" data-switch-level="${esc(b.level)}">
+          <i class="fa-solid fa-user-graduate me-1"></i>${esc(b.label)}
+        </button>`
+      ).join(' ');
+      const fillBtns = m.fills.map(f => {
+        const btnCls = f.kind === 'cal' ? 'btn-outline-primary' : f.kind === 'csl' ? 'btn-outline-success' : 'btn-outline-danger';
+        return `<button type="button" class="btn btn-sm ${btnCls}"
+          data-fill-kind="${esc(f.kind)}" data-fill-code="${esc(f.code)}" data-fill-reason="${esc(f.reason)}">
+          <i class="fa-solid fa-wand-magic-sparkles me-1"></i>${esc(f.label)}
+        </button>`;
+      }).join(' ');
       return `
         <div class="practice-mission-card mb-3 ${st === 'done' ? 'is-done' : st === 'progress' ? 'is-progress' : ''}">
           <div class="d-flex justify-content-between align-items-start gap-2">
@@ -375,7 +449,7 @@
           </div>
           <div class="small text-muted mt-1">${esc(m.goal)}</div>
           <ol class="practice-mission-steps">${m.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-          <div class="d-flex flex-wrap gap-2">${fillBtns}</div>
+          <div class="d-flex flex-wrap gap-2">${swBtns}${lvBtns}${fillBtns}</div>
         </div>`;
     }).join('');
     return { html: stageNotice + cards, doneCount };
@@ -546,6 +620,11 @@
         window.practiceSetStage(sw.dataset.switchStage);
         return;
       }
+      const lv = e.target.closest('[data-switch-level]');
+      if (lv && window.practiceSetLevel) {
+        window.practiceSetLevel(lv.dataset.switchLevel);
+        return;
+      }
       const fill = e.target.closest('[data-fill-kind]');
       if (fill) {
         handleOneClickFill(fill.dataset.fillKind, fill.dataset.fillCode, fill.dataset.fillReason);
@@ -573,19 +652,29 @@
 
   function handleOneClickFill(kind, code, reason) {
     const S = window.PracticeStore ? window.PracticeStore.get() : null;
-    if (S && S.stage !== 'register') {
-      if (confirm('目前不在「1 登記」階段，要立即切換到「1 登記」階段並重新載入嗎？')) {
+    if (kind === 'csl' && S && S.stage !== 'overlap') {
+      if (confirm('操作「登記清單」需在「0 併行(第4-6天)」階段，要立即切換並重新載入嗎？')) {
+        window.practiceSetStage('overlap');
+      }
+      return;
+    }
+    if ((kind === 'cal' || kind === 'cdl') && S && S.stage !== 'register' && S.stage !== 'overlap') {
+      if (confirm('目前不在登記或併行階段，要立即切換到「1 登記」階段並重新載入嗎？')) {
         window.practiceSetStage('register');
       }
       return;
     }
-    // 切換到對應分頁（#calLoadBtn / #cdlLoadBtn 會同步呼叫 SwitchWindow 並載入 Partial View）
     const tabBtn = document.getElementById(kind + 'LoadBtn');
     if (tabBtn) tabBtn.click();
     const tb = document.getElementById(kind + 'AddTB');
-    const rtb = document.getElementById(kind + 'AddReasonTB');
     if (tb) tb.value = code;
-    if (rtb) rtb.value = reason;
+    if (kind === 'csl') {
+      const cb = document.getElementById('cslAddCB');
+      if (cb) cb.checked = true;
+    } else {
+      const rtb = document.getElementById(kind + 'AddReasonTB');
+      if (rtb) rtb.value = reason;
+    }
     const offcanvasEl = document.getElementById('practiceGuideDrawer');
     if (offcanvasEl && window.bootstrap) {
       const oc = bootstrap.Offcanvas.getInstance(offcanvasEl) || new bootstrap.Offcanvas(offcanvasEl);
@@ -595,7 +684,8 @@
       tb.scrollIntoView({ behavior: 'smooth', block: 'center' });
       tb.focus();
     }
-    showToast(`已填入 ${code}`, `請確認理由後點擊「加入我的${kind === 'cal' ? '加簽' : '退課'}清單」。`, 'info');
+    const targetName = kind === 'csl' ? '登記' : kind === 'cal' ? '加簽' : '退課';
+    showToast(`已填入 ${code}`, `請點擊「加入我的${targetName}清單」。`, 'info');
   }
 
   // ---------------- 即時狀態列（頁尾）與任務進度同步 ----------------
@@ -606,14 +696,16 @@
     const rules = CFG.rules || {};
     const cMax = rules.creditMax ?? 25;
     const cMin = rules.creditMin ?? 12;
-    const addLimit = rules.changeLimit ?? 6;
+    const addLimit = window.PracticeStore.activeLimit ? window.PracticeStore.activeLimit() : (rules.changeLimit ?? 6);
+    const stu = window.PracticeStore.activeStudent ? window.PracticeStore.activeStudent() : { label: '學士班' };
     const stageLabel = (window.PracticeStore.STAGES[S.stage] || {}).label || S.stage;
 
     const strip = document.getElementById('practiceLiveStatus');
     if (strip) {
       const lowCls = credits < cMin ? 'text-danger fw-bold' : '';
       strip.innerHTML =
-        `<span class="badge bg-dark-subtle text-dark">目前階段：${esc(stageLabel)}</span>` +
+        `<span class="badge bg-dark-subtle text-dark">階段：${esc(stageLabel)}</span>` +
+        `<span class="badge bg-dark">${esc(stu.label || (S.level === 'grad' ? '碩博班' : '學士班'))}</span>` +
         `<span class="badge ${credits < cMin ? 'bg-danger' : 'bg-secondary'}">目前學分：${credits} / ${cMax}（下限 ${cMin}）</span>` +
         `<span class="badge bg-primary">已加簽：${S.addDone} / ${addLimit} 門</span>` +
         `<span class="badge bg-info text-dark">已退課：${S.dropDone} 門</span>` +
