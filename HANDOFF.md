@@ -10,7 +10,7 @@
 - **目前版本**：`v1.4（封測參考版・完整互動演練）`
   - 已合併 PR #1、PR #2、PR #3、PR #4（全部在 `chubbyyc/nccu-adddrop-practice`）
   - GitHub Actions CI（`.github/workflows/verify.yml`）：v1.3 已通過；v1.4 PR #4 已合併，main 的 verify／browser 通過；後續修正結果請見對應 Fork PR
-  - 自動化驗證套件（`tests/verify-simulator.js`）：`36 / 36 PASS`（另有 9 組瀏覽器測試）（本機）
+  - 自動化驗證套件（`tests/verify-simulator.js`）：`36 / 36 PASS`（另有 12 組瀏覽器測試）（本機）
 
 ## 2. 不可違反的邊界與慣例
 1. **官方原始檔案維持 0 diff**：**絕對不要修改**以下三個檔案（維持與 `upstream/main` 完全一致）：
@@ -31,12 +31,12 @@
 | `Scripts/mock-server.js` | 攔截 `/RegCourseMVCD/Main/*` 的 `fetch` 請求；實作 `localStorage` 狀態、四階段流程、併行遞補分發、自動重試、教師審核／預覽／撤銷重審、5 組一鍵情境包、課表衝堂預覽、`auditCoursesSelected` |
 | `Scripts/practice-ui.js` | 全站非官方聲明橫幅、`版本差異說明` 彈窗、`練習引導 & 衝堂對照表` 抽屜（含 `一鍵情境包`、`我的課表`、6 題小測驗、9 任務、4×3 對照表、三階段時程）、頁尾收合與 `ResizeObserver` 留白同步 |
 | `Styles/practice.css` | 練習版附加樣式（橫幅、對照表、課表衝堂覆蓋層、情境包卡片、頁尾收合） |
-| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.6`） |
-| `Home/Index.html` | 登入頁（非官方警告框＋`?v=1.4.6`） |
+| `Main/RegSub.html` | 學生端主頁（官方骨架＋響應式學生基本資料＋可收合頁尾＋`?v=1.4.7`） |
+| `Home/Index.html` | 登入頁（非官方警告框＋`?v=1.4.7`） |
 | `Teacher/index.html` | 教師審核示意頁（批次同意／不同意、核定預覽、`撤銷重審`、1280px 無水平裁切） |
 | `Qry/index.html` | 課程查詢頁（`⋯` 雙語選課設定彈窗、示範課篩選、`與課表衝堂` 紅標與 `不與課表衝堂` 篩選） |
 | `tests/verify-simulator.js` | 零依賴 Node 自動化測試套件（36 項測試） |
-| `tests/verify-browser.js` | Playwright 瀏覽器回歸（9 組） |
+| `tests/verify-browser.js` | Playwright 瀏覽器回歸（12 組） |
 | `.github/workflows/verify.yml` | push / PR 至 `main` 時逐檔 `node --check` 並執行測試 |
 
 ## 4. 後續待辦清單（v1.4+）
@@ -48,20 +48,20 @@
 4. `runAllocation`：額滿時移入 `S.wl`、寫入 `S.fdl`，保留原課與加退課申請；自行退選後先重試加簽，再儲存、派送事件並依最終學分警告。學生端同步更新加簽／退課分頁。
 5. Qry：依本機狀態顯示已選上／已在加簽清單／已在退課清單，支援 storage、pageshow 與本頁更新事件。已提供「帶入加簽／帶入登記」連結：以 `fillCal`／`fillCsl` query 帶入學生端，等待階段初始化後切換分頁並填入科號；需要切換階段時，重載後保留待填科號。成功帶入後移除 query，不自動送出申請。
 
-P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原始檔與 `upstream/main` 完全一致；HTML 自訂資源快取參數已升至 `?v=1.4.6`。初次開發分支為 `codex/v1.4-p0`，透過 Fork 的 [PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4) 整合。PR #4 已合併至 Fork main，初次 Pages 部署 commit 為 `d1f61e5`；未向 upstream 推送或發 PR。使用者已要求後續完成的工作一律推送至 PR，供跨電腦接續。後續變更另開 Fork PR。
+P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原始檔與 `upstream/main` 完全一致；HTML 自訂資源快取參數已升至 `?v=1.4.7`。初次開發分支為 `codex/v1.4-p0`，透過 Fork 的 [PR #4](https://github.com/chubbyyc/nccu-adddrop-practice/pull/4) 整合。PR #4 已合併至 Fork main，初次 Pages 部署 commit 為 `d1f61e5`；未向 upstream 推送或發 PR。使用者已要求後續完成的工作一律推送至 PR，供跨電腦接續。後續變更另開 Fork PR。
 
 ### P1：v1.4 已完成
 - **自訂初始課表匯入**：抽屜「我的課表」分頁，貼上九碼科號後先預覽學分／衝堂。格式錯誤、查無科號或已結束課程會整批擋下；去除重複後可套用，即使學分超限或有衝堂也允許用來演練。
 - `PracticeStore.previewInitialSchedule(text)` 不寫入狀態；`importInitialSchedule(text)` 再次驗證，保留目前學制、清空演練紀錄並重回登記階段。自訂基準保存在同一 STORE_KEY 的 `initialSelected`；`reset()` 回到自訂基準，`restoreDefaultSchedule()` 清除基準並還原網站預設。五組情境包維持固定內容，載入情境包不會刪除自訂基準。
 - **2 分鐘防踩雷小測驗**：同一抽屜新增 6 題，包含兩頭空、核定即加簽自動重試、學分下限、優先保留、額滿候補及異動額度。全部作答後顯示分數與解析；可重新作答，不影響選課狀態。題目與計分在 `Scripts/practice-ui.js`，規則數字取自集中設定。
-- P1 階段新增 4 項 Node 回歸測試（當時共 25 項）；另以 Chromium 無頭瀏覽器檢查錯誤／有效匯入、預覽失效、套用重載、小測驗計分與重答、390px 手機排版及還原預設。HTML 自訂資源快取升至 `?v=1.4.6`，後續更動請繼續升版。
+- P1 階段新增 4 項 Node 回歸測試（當時共 25 項）；另以 Chromium 無頭瀏覽器檢查錯誤／有效匯入、預覽失效、套用重載、小測驗計分與重答、390px 手機排版及還原預設。HTML 自訂資源快取升至 `?v=1.4.7`，後續更動請繼續升版。
 
 ### v1.4 整合檢查：已完成
 - 已重現跨分頁清單過期：另一分頁將課表改為 1 門，原學生分頁仍顯示舊的 6 門。
 - `csView`／`cslView`／`wlView` 提供 `practiceSnapshot` 隱藏欄位；`saveCoursesSelected`／`saveCsl`／`saveWl` 在修改任何資料前檢查清單內容、階段與學制。缺少或過期快照會回傳 `messages.STALE_LIST`，不修改狀態。測試或外部工具直接呼叫這三個路由時，需先取得最新部分畫面的快照。
 - 學生端透過 storage／focus／pageshow 偵測外部分頁更新並顯示重新載入提示，不自動清除草稿。同頁更新不觸發外部更新提示。
 - 核心 Node 測試共 36 項，新增 HTML 內嵌語法與四頁快取版本一致性檢查、過期退選及排序回歸。
-- `tests/verify-browser.js` 提供 9 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job（固定 Ubuntu 24.04，與 Playwright 1.58.2 支援範圍一致），失敗截圖會上傳 artifact。
+- `tests/verify-browser.js` 提供 12 組 Playwright 回歸；測試伺服器自行啟停，使用獨立瀏覽器 context 與鎖定版本的本機 vendor 套件，不影響網站正式資源載入。GitHub Actions 新增 `browser` job（固定 Ubuntu 24.04，與 Playwright 1.58.2 支援範圍一致），失敗截圖會上傳 artifact。
 - 開發依賴與鎖檔為 `package.json`／`package-lock.json`；執行 `npm ci`、`npx playwright install chromium`、`npm run test:browser`。核心 `node tests/verify-simulator.js` 仍為零依賴。
 
 ### 撤銷重審與階段邊界：已完成
@@ -80,12 +80,22 @@ P0 階段新增 7 項回歸測試（當時共 21 項）。本次三個官方原�
 
 ### 遞補保留設定一致性：已完成
 - `wlView`／`saveWl` 使用與選課、登記清單相同的快照檢查，避免舊表單將另一分頁剛儲存的 reserve 勾選清空。
-- 新增 Node 回歸與兩個學生分頁實際勾選／儲存的瀏覽器流程；目前核心 36 項、瀏覽器 7 組，快取版本 `?v=1.4.6`。
+- 新增 Node 回歸與兩個學生分頁實際勾選／儲存的瀏覽器流程；目前核心 36 項、瀏覽器 7 組，快取版本 `?v=1.4.7`。
 
 ### 發布驗證與結果確認按鈕：已完成修正
 - PR #4 已合併並部署 v1.4。線上既有 7 組回歸通過，四個 HTML 與三支自訂腳本逐檔符合合併內容。
 - 更完整的學生申請→教師審核→學生確認流程揭露 `#csCfmBtn` 在 confirm 階段仍被 `printedAddDelDisCtrl` 隱藏。修正 Main HTML 的階段類別，於 overlap／register／review 階段隱藏，confirm 階段可點擊；官方三個檔案不變。
 - 瀏覽器回歸增加完整加退課與最終門數／學分確認，以及舊版 localStorage 讀取與缺少 undoDrop 的安全拒絕，總計 9 組。完整發布檢查模板見 RELEASE_CHECKLIST。
+
+### 介面精簡與 RWD：已調整
+- 使用者要求降低「AI 感」及修正導覽換行、留白與固定頁尾問題。保留青色選課系統與官方 DOM，相同功能的入口不再在頂部與頁尾重複。
+- 網站聲明、加點說明、教師／Qry 說明及批次匯入採可展開區；非官方標示仍常駐。Banner 的 sessionStorage 值為 1 收合、0 展開；無值預設收合。
+- 頁尾仍維持 >=768px 預設展開、手機預設收合；版權移到正常文件流，狀態改成文字，展開控制在手機有高度限制與內部捲動。ResizeObserver 繼續同步底部留白。
+- `initOverlapTools()` 新增上移／下移按鈕，更新第 0 欄的純數字志願序及既有 data-id；不新增或改寫清單資料，仍交由 saveCsl 儲存。原生拖曳保留。
+- Chromium 在 320–1600px 檢查頁面溢出、首／末列可見性、導覽與頁尾展開，並驗證手機視窗與鍵盤移動排序；目前核心 36 項、瀏覽器 12 組。實體裝置與 Safari 手勢仍未測試。
+- 拖曳開始會指定來源列與 dataTransfer；焦點避讓限定真正的表單控制項，不處理分頁容器，避免拖曳中跳動。登記／遞補總筆數在本機狀態更新時同步，避免匯入後仍顯示舊值。
+- 自訂 CSS/JS 快取版本更新至 v1.4.7。畫面用語由「練習引導」精簡為「練習說明」、情境包分頁為「情境練習」；API、任務與 preset ID 不變。
+- 使用者已確認本次可先依交接紀錄整理 doc 差異。詳見 DOC_COMPARISON.md；沒有取得 12/16 v1 原始 Word，不能宣稱已重新逐頁審核。
 
 ### P2：封測 → 正式版同步與發布
 

@@ -12,7 +12,7 @@ PR #4 已合併，GitHub Pages 已於 2026-12-22 成功部署初版 v1.4（`d1f6
 
 - [ ] 合併本次修正的 Fork PR 至 **chubbyyc/nccu-adddrop-practice 的 main**（PR #4 初次發布已完成）。
 - [ ] 等待 main 的 verify、browser 與 Pages 建置成功；比對部署 commit 與合併 commit，不能只看先前成功的建置。
-- [ ] 在 Pages 開啟 `Home/Index.html`、`Main/RegSub.html`、`Teacher/index.html`、`Qry/index.html`，確認自訂資源載入 `?v=1.4.6`，版本說明顯示 v1.4。
+- [ ] 在 Pages 開啟 `Home/Index.html`、`Main/RegSub.html`、`Teacher/index.html`、`Qry/index.html`，確認自訂資源載入 `?v=1.4.7`，版本說明顯示 v1.4。
 - [ ] 使用隔離瀏覽器或新的練習狀態走一遍：查詢帶入 → 加簽／退課 → 教師審核 → 學生確認 → 點擊「確認我的選課結果」確認門數／學分；另驗證批次匯入 → 拖曳排序 → 儲存 → 分發。
 - [ ] 用既有瀏覽器狀態確認升級後可讀取清單；舊版已完成退課若無完整撤銷資料，應顯示需重新演練的提示，不能猜測還原。
 

@@ -12,12 +12,12 @@
     <link rel="stylesheet" type="text/css" href="../Styles/style.css">
     <link rel="stylesheet" type="text/css" href="../Styles/table.css">
     <link rel="stylesheet" type="text/css" href="../Styles/tab.css">
-    <link rel="stylesheet" type="text/css" href="../Styles/practice.css?v=1.4.6">
+    <link rel="stylesheet" type="text/css" href="../Styles/practice.css?v=1.4.7">
 
 </head>
 
-<body>
-    <nav class="navbar navbar-expand-lg navbar-dark nav-bg sticky-top px-5" id="mainNav">
+<body class="practice-student-page">
+    <nav class="navbar navbar-expand-xl navbar-dark nav-bg sticky-top px-5" id="mainNav">
         <div class="container-fluid">
             <a class="navbar-brand text-light" href="#">
                 <span class="align-middle ms-2">政大選課系統</span>
@@ -61,10 +61,10 @@
     </nav>
 
 
-    <div class="container-fluid">
+    <div class="container-fluid" id="practiceMainContent">
         <!-- 基本資料 **程式 -->
         <div class="row justify-content-md-center mx-lg-1">
-            <div class="col-md-10 mt-5">
+            <div class="col-md-10 mt-5" id="practiceStudentInfo">
                 <div class="row mb-3 g-2">
                     <div class="col-12 col-sm-6 col-md-4">
                         <label class="d-inline fs-4 fw-bold">學號：</label>
@@ -108,13 +108,14 @@
             </div>
         </div>
 
-        <!-- 問卷加點說明 **程式 -->
-        <div class="row justify-content-md-center mx-lg-1 my-3">
-            <div class="col-md-9 alert alert-secondary shadow-sm rounded" role="alert">
-                <h4 class="fw-bold">問卷加點說明：</h4>
-                <ul>
+        <div class="row mx-lg-1 my-3">
+            <div class="col-12">
+                <details class="practice-quota-info">
+                    <summary>問卷加點與學分說明</summary>
+                    <ul class="mb-0 mt-2">
                         <li id="practiceQuotaNotice">115/2開放線上填問卷的科目數共8科、所填問卷份數共8份、初選加點總計800點。初選分發學分上限25學分，本學期修習學分上限25學分、下限12學分。</li>
-                </ul>
+                    </ul>
+                </details>
             </div>
         </div>
 
@@ -122,6 +123,7 @@
             <div class="col-md-12">
 
                 <div class="tabs-page">
+                    <p class="practice-table-hint">表格欄位較多，可左右捲動查看。</p>
                     <!-- 列表tab -->
                     <ul class="nav nav-tabs" id="myTab" role="tablist">
                         <li class="nav-item" role="presentation">
@@ -248,8 +250,8 @@
                                     </div>
 
                                     <!-- 批量選課科目代碼；練習版在併行階段額外開放 -->
-                                    <div id="practiceCslBatchBlock" class="col-12 col-lg-5 offset-lg-1 TADisCtrl firstOffDisCtrl secondOnDisCtrl secondOffDisCtrl secondOffCfmDisCtrl printedAddDelDisCtrl printedWithdrawalDisCtrl addDropOverlappingDisCtrl">
-                                        <div class="small text-primary mb-1">練習版延伸工具：批次匯入</div>
+                                    <details id="practiceCslBatchBlock" class="col-12 col-lg-5 offset-lg-1 TADisCtrl firstOffDisCtrl secondOnDisCtrl secondOffDisCtrl secondOffCfmDisCtrl printedAddDelDisCtrl printedWithdrawalDisCtrl addDropOverlappingDisCtrl">
+                                        <summary>批次匯入（練習工具）</summary>
                                         <div class="input-group">
                                             <input aria-describedby="cslAddBatchBtn" aria-label="請輸入批量選課科目代碼" class="form-control" id="cslAddBatchTB" name="cslAddBatchTB" placeholder="請輸入批量選課科目代碼" type="text" value="">
                                             <button id="cslAddBatchBtn" class="btn btn-outline-secondary" type="button">匯入並取代我的登記清單</button>
@@ -262,17 +264,17 @@
                                             <i class="fa-solid fa-circle-question me-2"></i>
                                             <a class="text-secondary" data-bs-toggle="modal" data-bs-target="#cslAddBatchInfoModal" href="">相關說明</a>
                                         </div>
-                                    </div>
+                                    </details>
                                 </div>
 
                                 <div id="cslSeqDiv" class="row mx-lg-1 px-4 border-top">
-                                    <p class="small text-primary mt-2 mb-0">練習版延伸工具：志願序供單人分發演練，非正式系統排序規則。</p>
+                                    <p class="small text-primary mt-2 mb-0">志願序（單人分發練習）</p>
                                     <div class="mt-3 mb-1">
                                         <button id="cslSeqEditBtn" type="button" class="btn btn-sm btn-outline-secondary mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl printedAddDelDisCtrl">編輯志願序</button>
                                         <button id="cslSeqSaveBtn" type="button" class="btn btn-sm btn-outline-success mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl printedAddDelDisCtrl d-none">儲存志願序</button>
                                         <button id="cslSeqCancelBtn" type="button" class="btn btn-sm btn-outline-danger mx-3 TADisCtrl firstOffDisCtrl secondOffDisCtrl printedAddDelDisCtrl d-none">取消編輯</button>
                                     </div>
-                                    <p class="text-danger mb-3"><i class="fa-solid fa-circle-info me-2"></i>在進行志願序編輯前，請先儲存當前的設定。如果未儲存，將會遺失目前的所有設定，請謹慎操作。</p>
+                                    <p class="small text-muted mb-2">先儲存目前設定，再調整志願序；未儲存的變更可能遺失。</p>
                                 </div>
 
                                 <div id="cslDiv">
@@ -682,43 +684,41 @@
         </div>
     </div>
 
+    <div class="practice-attribution small text-muted">Copyright© 2025 National Chengchi University All Rights Reserved.（本頁為非官方封測參考模擬器，資料皆為虛構）</div>
     <footer class="footer text-center text-small" id="practiceFooter">
         <div class="practice-bar">
             <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mb-1">
                 <div id="practiceLiveStatus" class="practice-status-strip"></div>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="togglePracticeFooterBtn" aria-expanded="true" aria-controls="practiceFooterControls">收合控制列</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="togglePracticeFooterBtn" aria-expanded="true" aria-controls="practiceFooterControls">收合設定</button>
             </div>
             <div id="practiceFooterControls" class="mb-1">
-                練習階段：
-                <span class="btn-group btn-group-sm ms-1">
+                <span class="practice-control-label">練習階段</span>
+                <span class="btn-group btn-group-sm ms-1 practice-stage-controls" aria-label="練習階段">
                     <button type="button" class="btn btn-outline-secondary" data-practice-stage="overlap" onclick="practiceSetStage('overlap')">0 併行(第4-6天)</button>
                     <button type="button" class="btn btn-outline-secondary" data-practice-stage="register" onclick="practiceSetStage('register')">1 登記(第7天)</button>
                     <button type="button" class="btn btn-outline-secondary" data-practice-stage="review" onclick="practiceSetStage('review')">2 教師審核</button>
                     <button type="button" class="btn btn-outline-secondary" data-practice-stage="confirm" onclick="practiceSetStage('confirm')">3 學生確認</button>
                 </span>
-                <span class="btn-group btn-group-sm ms-2">
+                <span class="btn-group btn-group-sm ms-2 practice-level-controls" aria-label="學制">
                     <button type="button" class="btn btn-outline-secondary" data-practice-level="undergrad" onclick="practiceSetLevel('undergrad')">學士(6門)</button>
                     <button type="button" class="btn btn-outline-secondary" data-practice-level="grad" onclick="practiceSetLevel('grad')">碩博(4門)</button>
                 </span>
                 <a class="btn btn-outline-secondary ms-2" href="../Teacher/index.html">切換為授課教師</a>
-                <button type="button" class="btn btn-outline-primary ms-1" data-bs-toggle="offcanvas" data-bs-target="#practiceGuideDrawer">練習引導 &amp; 衝堂對照表</button>
-                <button type="button" class="btn btn-outline-dark ms-1" data-bs-toggle="modal" data-bs-target="#practiceSpecModal">版本差異說明</button>
                 <button type="button" class="btn btn-outline-secondary ms-1" onclick="practiceReset()">重設練習資料</button>
             </div>
         </div>
-        <div class="small text-muted practice-footer-copyright">Copyright© 2025 National Chengchi University All Rights Reserved.（本頁為非官方封測參考模擬器，資料皆為虛構）</div>
     </footer>
 
     <!-- Bootstrap v5.3.3 -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script src="../Scripts/data/courses.js"></script>
-    <script src="../Scripts/simulator-config.js?v=1.4.6"></script>
-    <script src="../Scripts/data/data.js?v=1.4.6"></script>
-    <script src="../Scripts/mock-server.js?v=1.4.6"></script>
+    <script src="../Scripts/simulator-config.js?v=1.4.7"></script>
+    <script src="../Scripts/data/data.js?v=1.4.7"></script>
+    <script src="../Scripts/mock-server.js?v=1.4.7"></script>
     <script src="../Scripts/RegCoursePartialViewScript.js"></script>
     <script src="../Scripts/RegCourseMainScript.js"></script>
-    <script src="../Scripts/practice-ui.js?v=1.4.6"></script>
+    <script src="../Scripts/practice-ui.js?v=1.4.7"></script>
 
     <script type="text/javascript">
 
@@ -1619,13 +1619,19 @@
                     return;
                 }
 
-                draggedRow = event.target;
+                draggedRow = event.target.closest('tr');
+                if (!draggedRow) return;
+                if (event.dataTransfer) {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', draggedRow.getAttribute('data-id') || '');
+                }
                 draggedRow.style.opacity = '0.5';
             });
 
             dragTable.addEventListener('dragend', function (event) {
+                const row = event.target.closest('tr');
+                if (row) row.style.opacity = '';
                 draggedRow = null;
-                event.target.style.opacity = '';
             });
 
             dragTable.addEventListener('dragover', function (event) {
@@ -1648,7 +1654,7 @@
             dragTable.addEventListener('drop', function (event) {
                 event.preventDefault();
                 const targetRow = event.target.closest('tr');
-                if (targetRow && targetRow !== draggedRow) {
+                if (draggedRow && targetRow && targetRow !== draggedRow) {
                     dragTable.insertBefore(draggedRow, targetRow);
 
                     targetRow.style.borderTop = '';

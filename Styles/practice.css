@@ -5,11 +5,11 @@
   position: sticky;
   top: 0;
   z-index: 1035;
-  background: linear-gradient(90deg, #fff3cd 0%, #ffe69c 100%);
+  background: #fff8e8;
   color: #493800;
   border-bottom: 1px solid #e0c253;
   font-size: 0.875rem;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: none;
 }
 
 /* 讓官方 sticky-top 導覽列貼齊頂部聲明橫幅下方，避免捲動時被橫幅蓋住 */
@@ -91,7 +91,6 @@ body {
 
 .practice-mission-card {
   border: 1px solid #dee2e6;
-  border-left: 4px solid #adb5bd;
   border-radius: 0.5rem;
   background: #fff;
   padding: 0.85rem 1rem;
@@ -99,11 +98,11 @@ body {
 }
 
 .practice-mission-card.is-progress {
-  border-left-color: #fd7e14;
+  border-color: #fd7e14;
 }
 
 .practice-mission-card.is-done {
-  border-left-color: #198754;
+  border-color: #198754;
   background: #f6fcf8;
 }
 
@@ -169,14 +168,14 @@ body {
 
 .conflict-matrix-table td.cm-cell.is-highlighted {
   border-color: #0d6efd;
-  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.22);
+  box-shadow: none;
   background: #f0f7ff;
-  transform: scale(1.015);
+  transform: none;
 }
 
 .conflict-matrix-table td.cm-cell.is-risk.is-highlighted {
   border-color: #dc3545;
-  box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.25);
+  box-shadow: none;
   background: #fff5f5;
 }
 
@@ -369,12 +368,263 @@ body {
 /* 一鍵情境包卡片 */
 .practice-preset-card {
   border: 1px solid #dee2e6;
-  border-left: 4px solid #0d6efd;
   border-radius: 0.5rem;
   background: #fff;
   padding: 0.85rem 1rem;
 }
 .practice-preset-card.is-trap {
-  border-left-color: #dc3545;
+  border-color: #dc3545;
 }
 
+/* 練習版介面：保留學校頁面的結構，降低附加介面的視覺干擾。 */
+:root {
+  --practice-ink: #26343a;
+  --practice-muted: #596970;
+  --practice-line: #d9e0e3;
+  --practice-accent: #147d8d;
+}
+body {
+  color: var(--practice-ink);
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  line-height: 1.55;
+  margin-bottom: 0;
+  min-height: 100vh;
+}
+a { text-underline-offset: 0.18em; }
+button, input, select, textarea { accent-color: var(--practice-accent); }
+:focus-visible { outline: 2px solid #146f80; outline-offset: 3px; }
+::selection { background: #d4e9ed; color: #172b32; }
+.nav-bg { background-color: var(--practice-accent) !important; }
+body > nav.navbar {
+  padding: 0.65rem 1.25rem !important;
+  gap: 0.5rem 1rem;
+}
+body > nav.navbar .navbar-brand { font-size: 1.15rem; margin: 0; }
+body > nav.navbar:not(#mainNav) .navbar-brand { white-space: normal; }
+#mainNav .container-fluid { padding-inline: 0; gap: 0.5rem 1rem; }
+#mainNav .navbar-brand { white-space: nowrap; }
+#mainNav .navbar-brand .ms-2 { margin-left: 0 !important; }
+#mainNav .navbar-nav { gap: 0.1rem; }
+#mainNav .navbar-nav .nav-link {
+  margin-inline: 0 !important;
+  padding: 0.5rem 0.65rem !important;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  color: #fff;
+}
+#mainNav .navbar-nav .nav-link:hover { text-decoration: underline; }
+#mainNav .navbar-toggler { min-width: 44px; min-height: 44px; }
+#mainNav .navbar-collapse { max-height: 60dvh; overflow-y: auto; }
+#practiceVersionBanner { font-size: 0.8125rem; color: #5c4c28; border-color: #e7dcc3; }
+#practiceVersionBanner .practice-banner-inner,
+#practiceVersionBanner.is-collapsed .practice-banner-inner {
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: 0.45rem 1.25rem;
+  gap: 0.4rem 1rem;
+}
+#practiceVersionBanner .practice-badge-unofficial {
+  background: transparent;
+  color: #635029;
+  font-size: 0.8125rem;
+  padding: 0;
+  border-radius: 0;
+  font-weight: 600;
+}
+#practiceVersionBanner .practice-banner-actions { margin-left: auto; gap: 0.4rem; }
+#practiceVersionBanner .practice-banner-actions .btn {
+  color: #635029;
+  border-color: #9b8c6e;
+  font-size: 0.8125rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+#practiceVersionBanner .practice-banner-actions .btn:hover { background: #f3e9d3; }
+#practiceVersionBanner .practice-banner-text {
+  flex-basis: 100%;
+  max-height: 30dvh;
+  overflow-y: auto;
+  line-height: 1.65;
+  padding-block: 0.2rem;
+}
+#practiceMainContent { max-width: 1440px; margin-inline: auto; padding-inline: 1.25rem; }
+#practiceMainContent > .row { margin-inline: 0 !important; }
+#practiceStudentInfo { width: 100%; margin-top: 1.5rem !important; }
+#practiceStudentInfo .fs-4 { font-size: 1.125rem !important; font-weight: 600 !important; }
+#practiceStudentInfo .fs-6 { font-size: 0.875rem !important; font-weight: 400 !important; }
+#practiceStudentInfo > .row { margin-bottom: 0.5rem !important; }
+.practice-quota-info { padding: 0.6rem 0.75rem; border: 1px solid var(--practice-line); font-size: 0.875rem; color: var(--practice-muted); }
+.practice-quota-info summary { cursor: pointer; color: #344b55; }
+.practice-quota-info ul { padding-left: 1.25rem; }
+.practice-table-hint { display: none; }
+#practiceMainContent .tabs-page > .nav-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 1.25rem;
+  padding: 0 0.25rem;
+  min-height: 46px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#practiceMainContent .tabs-page > .nav-tabs li[role=presentation] {
+  flex: 0 0 auto;
+  height: 46px;
+  margin: 0 !important;
+}
+#practiceMainContent .tabs-page > .nav-tabs button[role=tab] {
+  height: 46px;
+  line-height: 46px;
+  font-size: 0.9375rem;
+  letter-spacing: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  color: #586970;
+}
+#practiceMainContent .tabs-page > .nav-tabs button[role=tab].active { color: #126f80; }
+#practiceMainContent .tabs-page > .nav-tabs button:disabled { opacity: 1; color: #596970; cursor: default; }
+#practiceMainContent .tabs-page > .tab-content { margin-inline: 0; }
+#practiceMainContent .row > * { min-width: 0; }
+#practiceMainContent form > .row > .alert {
+  width: 100%;
+  margin-block: 0.75rem;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+  font-size: 0.875rem;
+  padding: 0.7rem 0.85rem;
+}
+#practiceMainContent form > .row.px-4 { padding-inline: 0.75rem !important; }
+#practiceMainContent form .btn.mx-3 { margin: 0.2rem 0.5rem 0.2rem 0 !important; }
+.table-responsive { max-width: 100%; overscroll-behavior-inline: contain; scrollbar-width: thin; }
+.regcourse-table { font-size: 0.875rem; line-height: 1.5; }
+#practiceMainContent .regcourse-table { min-width: 960px; }
+body:not(.practice-student-page) .table-responsive > .regcourse-table { min-width: 1050px; }
+.regcourse-table th { font-weight: 600; }
+.regcourse-table td, .regcourse-table th { padding: 0.65rem 0.7rem; }
+.practice-attribution { max-width: 1440px; padding: 0 1.25rem; margin: 1.5rem auto 0; font-size: 0.75rem; line-height: 1.6; }
+#practiceFooter {
+  border-top: 1px solid var(--practice-line);
+  background: #f7f8f9;
+  padding: 0.5rem 1.25rem;
+  color: var(--practice-ink);
+  word-break: normal;
+}
+#practiceFooter .practice-bar { font-size: 0.8125rem; line-height: 1.5; }
+#practiceFooter .practice-bar > .d-flex:first-child {
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
+  gap: 0.75rem !important;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.practice-status-strip { flex: 1; justify-content: flex-start; gap: 0.25rem 1rem; text-align: left; font-size: 0.8125rem; }
+.practice-status-strip > span { white-space: nowrap; }
+.practice-current-stage { font-weight: 600; }
+#togglePracticeFooterBtn { flex: 0 0 auto; white-space: nowrap; }
+#practiceFooterControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 1440px;
+  margin: 0.4rem auto 0 !important;
+  text-align: left;
+}
+#practiceFooter .btn { min-height: 32px; font-size: 0.8125rem; padding: 0.3rem 0.6rem; border-radius: 3px; }
+#practiceFooter .btn-group { margin: 0 !important; }
+#practiceFooterControls .btn-group { gap: 0; }
+#practiceFooterControls > .btn { margin: 0 !important; }
+body:not(.practice-student-page) > .footer { position: static; margin-top: 2rem; word-break: normal; }
+#practiceGuideDrawer .offcanvas-header { border-bottom: 1px solid var(--practice-line); }
+#practiceGuideDrawer .offcanvas-header h5 { font-size: 1.1rem; font-weight: 600 !important; }
+#practiceGuideDrawer .nav-tabs .nav-link { font-weight: 500; font-size: 0.875rem; color: #425861; }
+#practiceGuideDrawer .nav-tabs .nav-link.active { color: #126f80; }
+.practice-mission-card, .practice-preset-card, .practice-timeline-card { border-radius: 3px; box-shadow: none; }
+.practice-preset-card.is-trap { border-color: #d5b2b7; }
+.practice-mission-card.is-done { border-color: #a4bcb2; background: #f8faf9; }
+.qry-filter-chip { border-radius: 3px; }
+#practiceToastContainer { max-width: calc(100vw - 2rem); }
+@media (min-width: 1200px) {
+  #mainNav .navbar-collapse { overflow: visible; }
+}
+@media (max-width: 767.98px) {
+  body { font-size: 1rem; }
+  body > nav.navbar { padding: 0.6rem 0.75rem !important; }
+  body > nav.navbar > .d-flex { flex-wrap: wrap; }
+  #practiceVersionBanner .practice-banner-inner,
+  #practiceVersionBanner.is-collapsed .practice-banner-inner { padding: 0.45rem 0.75rem; gap: 0.4rem; }
+  #practiceVersionBanner .practice-banner-actions { gap: 0.4rem; }
+  #practiceVersionBanner .practice-banner-actions .btn { min-height: 36px; }
+  #practiceMainContent { padding-inline: 0.75rem; }
+  #practiceStudentInfo { margin-top: 1rem !important; padding-inline: 0; }
+  #practiceStudentInfo .fs-4 { font-size: 1rem !important; }
+  #practiceStudentInfo .col-12 { padding-bottom: 0.15rem; }
+  #practiceStudentInfo > .row { --bs-gutter-y: 0.1rem; }
+  .practice-quota-info { padding: 0.5rem 0.65rem; }
+  #practiceMainContent > .row > .col-12,
+  #practiceMainContent > .row > .col-md-12 { padding-inline: 0; }
+  .practice-table-hint { display: block; font-size: 0.8125rem; color: var(--practice-muted); margin: 0 0 0.25rem; }
+  #practiceMainContent .tabs-page > .nav-tabs { gap: 1rem; }
+  #practiceMainContent form > .row > [class*="col-"] { width: 100%; margin-left: 0 !important; }
+  #practiceMainContent form > .row { --bs-gutter-x: 0; margin-inline: 0 !important; padding-inline: 0 !important; gap: 0.5rem; }
+  #practiceMainContent form .form-control { font-size: 1rem; min-height: 44px; }
+  #practiceMainContent form .btn, #qryFilters .btn, .qry-more-btn { min-height: 44px; }
+  #practiceMainContent form .input-group { flex-wrap: wrap; gap: 0.5rem; }
+  #practiceMainContent form .input-group > .form-control { flex-basis: 100%; width: 100%; border-radius: 3px !important; }
+  #practiceMainContent form .input-group > .btn { width: 100%; border-radius: 3px !important; }
+  #practiceFooter { padding: 0.5rem 0.75rem max(0.5rem, env(safe-area-inset-bottom)); max-height: 48dvh; }
+  #practiceFooter .btn { min-height: 44px; }
+  #practiceFooterControls { max-height: 30dvh; overflow-y: auto; padding-bottom: 0.25rem; }
+  #practiceFooterControls .practice-control-label { display: none; }
+  #practiceFooterControls .btn-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 100%; gap: 0.4rem; }
+  #practiceFooterControls .btn-group > .btn { border-radius: 3px !important; margin: 0 !important; }
+  #practiceFooterControls > .btn { flex: 1 1 calc(50% - 0.5rem); }
+  #practiceFooter .practice-status-strip { gap: 0.15rem 0.75rem; font-size: 0.75rem; }
+  .practice-attribution { padding-inline: 0.75rem; }
+  #practiceGuideDrawer { width: 100%; --bs-offcanvas-width: 100%; }
+  #practiceGuideDrawer .offcanvas-body { padding: 1rem 0.75rem; }
+  .course-setting-table { font-size: 0.875rem; }
+  .course-setting-table td, .course-setting-table th { padding: 0.5rem; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice-mission-card, .conflict-matrix-table td.cm-cell { transition: none; }
+}
+.practice-page-note {
+  border: 1px solid var(--practice-line);
+  background: transparent;
+  border-radius: 3px;
+  padding: 0.7rem 0.85rem;
+  color: var(--practice-muted);
+  line-height: 1.65;
+}
+.practice-page-note summary { cursor: pointer; color: #344b55; font-size: 0.875rem; }
+.practice-page-note > div { margin-top: 0.65rem; }
+@media (max-width: 767.98px) {
+  #practiceStudentInfo > .row:first-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.75rem; }
+  #practiceStudentInfo > .row:first-child > .col-12 { width: auto; padding: 0; }
+  #practiceStudentInfo > .row:first-child > .col-12:first-child { grid-column: 1 / -1; }
+  #approveAllBtn, #rejectAllBtn, #finishReviewBtn, [data-action] { min-height: 44px; font-size: 0.875rem; }
+}
+body:not(.practice-student-page) { padding-bottom: 1rem; }
+@media (max-width: 767.98px) {
+  #qryFilters { flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; padding-bottom: 0.4rem; scrollbar-width: thin; }
+  #qryFilters .qry-filter-chip { flex: 0 0 auto; white-space: nowrap; }
+}
+#practiceCslBatchBlock { margin-top: 0.5rem; color: var(--practice-muted); font-size: 0.875rem; }
+#practiceCslBatchBlock summary { cursor: pointer; padding-block: 0.4rem; color: #344b55; }
+#practiceCslBatchBlock .input-group { margin-block: 0.5rem; }
+#cslDiv .btn-warning { background: #fff; border-color: #147d8d; color: #126f80; font-weight: 500 !important; }
+#cslDiv .btn-warning .fa-bolt { display: none; }
+.practice-order-actions { display: flex; gap: 0.4rem; margin-top: 0.25rem; }
+#cslSortable tr[draggable="true"] td:first-child { cursor: grab; user-select: none; }
+#cslSortable tr[draggable="true"] td:first-child:active { cursor: grabbing; }
+/* 操作清單時保持捲動位置穩定，避免拖曳和鍵盤焦點被平滑捲動移開。 */
+html { scroll-behavior: auto !important; }
+@media (max-width: 767.98px) {
+  #practiceVersionBanner .practice-banner-actions .btn { min-height: 44px; }
+  .regcourse-table input[type="checkbox"] { width: 24px; height: 24px; }
+}
+
+a:not(.btn):not(.nav-link):not(.navbar-brand), .btn-link { color: #126f80; }
+.practice-order-actions .btn { flex: 0 0 auto; white-space: nowrap; }
