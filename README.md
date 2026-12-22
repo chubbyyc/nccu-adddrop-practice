@@ -10,7 +10,7 @@
 ## 本次改版重點（v1.3）
 
 ### v1.3 互動體驗與自動化品質
-- **一鍵情境包（`Main/RegSub.html` 引導抽屜第 4 個分頁）**：內建 5 套實戰 Preset（衝堂換班自動重試、超過 25 學分上限自動重試、高風險「兩頭空」陷阱、加簽 6 門上限＋低於 12 學分警告、雙系統併行換班就緒）。
+- **一鍵情境包（`Main/RegSub.html` 引導抽屜「一鍵情境包」分頁）**：內建 5 套實戰 Preset（衝堂換班自動重試、超過 25 學分上限自動重試、高風險「兩頭空」陷阱、加簽 6 門上限＋低於 12 學分警告、雙系統併行換班就緒）。
 - **視覺化課表衝堂預覽**：在「課表」分頁新增開關，即時疊加 `申請退課中`、`待加簽` 與 `⚠ 衝堂・待加簽` 標示。
 - **教師端「核定結果預覽」與「撤銷重審」**：審核前預告按下同意的後果；已審核列可一鍵撤銷還原（含自動回滾學分／選課清單），方便反覆演練 4×3 組合。
 - **真實「更新課程檢核」診斷報告**：點擊後即時檢查學分上下限、課表衝堂、學制加簽額度與待處理清單。
@@ -22,13 +22,16 @@
 - 全站頂部「**封測參考版・非官方系統**」可收合橫幅（動態避讓 `#mainNav.sticky-top`）、版本差異說明彈窗與集中設定檔 `Scripts/simulator-config.js`。
 - 開學第 4–6 天雙系統併行（`0 併行(第4-6天)`）＋下午 5:00 遞補分發模擬、體育／大學英文額滿候補與釋出名額、6 項剛性限制＋13 門「規則示範」課程、學士（6 門）／碩博（4 門）學制切換、理由字元集驗證、`Qry` 雙語選課設定與「是否參加遞補」彈窗、`favicon.svg` / `favicon.ico`、9 大互動任務與 4×3 衝堂對照表。
 - **學校原始檔案** `Scripts/RegCourseMainScript.js`、`Scripts/RegCoursePartialViewScript.js` 與 `Scripts/data/courses.js` **維持 100% 原封不動**。
+- 後續開發與交接請見 [`HANDOFF.md`](HANDOFF.md)。
 
 ---
 
 ## 本機驗證指令
 
 ```bash
-node --check Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js
+for f in Scripts/simulator-config.js Scripts/data/data.js Scripts/mock-server.js Scripts/practice-ui.js tests/verify-simulator.js; do
+  node --check "$f" || exit 1
+done
 node tests/verify-simulator.js
 ```
 
