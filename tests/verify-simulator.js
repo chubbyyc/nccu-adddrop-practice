@@ -473,6 +473,88 @@ async function main() {
     }
   });
 
+  await test('v1.4 P1: initial schedule preview validates atomically and reports conflicts and credit limits', () => {
+    const c = createSandbox();
+    const store = c.PracticeStore;
+    const before = JSON.stringify(store.get());
+    for (const text of ['', 'bad', '999999999', '101067011 206075001']) {
+      assert.strictEqual(store.previewInitialSchedule(text).success, false);
+      assert.strictEqual(store.importInitialSchedule(text).success, false);
+      assert.strictEqual(JSON.stringify(store.get()), before);
+    }
+    const preview = store.previewInitialSchedule('101067011,101067021\n101067011');
+    assert(preview.success);
+    assert.strictEqual(preview.codes.length, 2);
+    assert.strictEqual(preview.credits, 6);
+    assert(preview.conflicts.some(x => x.includes('科目衝堂')));
+    assert(preview.warnings.some(x => x.includes('皆不採計')));
+    const codes = Object.keys(catalog).filter(code => !catalog[code].ended).slice(0, 15);
+    assert(store.previewInitialSchedule(codes.join('，')).warnings.some(x => x.includes('學分上限')));
+    assert.strictEqual(JSON.stringify(store.get()), before, 'preview must not mutate state');
+  });
+
+  await test('v1.4 P1: custom baseline survives reset and presets, and default restore removes it', async () => {
+    const c = createSandbox();
+    const store = c.PracticeStore;
+    store.loadPreset('swap-retry');
+    store.setLevel('grad');
+    assert(store.importInitialSchedule('101067011, 206057001\n101067011').success);
+    let state = store.get();
+    assert.strictEqual(state.stage, 'register');
+    assert.strictEqual(state.level, 'grad');
+    assert.strictEqual(state.selected.map(x => x.code).join(','), '101067011,206057001');
+    assert(state.selected.every(x => x.reserve && x.channel === '自訂初始課表'));
+    for (const key of ['csl', 'wl', 'cal', 'cdl', 'fdl', 'log']) assert.strictEqual(state[key].length, 0);
+    assert.strictEqual(state.addDone + state.dropDone, 0);
+    const snapshot = JSON.stringify(state.initialSelected);
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: new c.FormData({ csDropCB1: 'true' }) });
+    assert.strictEqual(store.get().selected.length, 1);
+    assert.strictEqual(JSON.stringify(store.get().initialSelected), snapshot);
+    store.reset();
+    assert.strictEqual(store.get().selected.length, 2);
+    assert.strictEqual(JSON.stringify(store.get().initialSelected), snapshot);
+    assert(store.loadPreset('overlap-swap-ready'));
+    assert(store.get().selected.some(x => x.code === '101067021'));
+    assert.strictEqual(store.runAllocation().enrolled.length, 1);
+    store.reset();
+    assert.strictEqual(store.get().selected.map(x => x.code).join(','), '101067011,206057001');
+    store.restoreDefaultSchedule();
+    assert.strictEqual(store.get().initialSelected, null);
+    assert.strictEqual(store.get().selected.length, vm.runInContext('INITIAL_SELECTED.length', c));
+    store.reset();
+    assert(store.get().selected.some(x => x.code === '101067021'));
+  });
+
+  await test('v1.4 P1: custom schedule is visible to timetable and Qry persisted selected state', async () => {
+    const c = createSandbox();
+    c.PracticeStore.importInitialSchedule('101067011');
+    const key = c.SIMULATOR_CONFIG.storageKey;
+    const saved = JSON.parse(c._storage[key]);
+    assert.strictEqual(saved.selected[0].code, '101067011');
+    const selected = await (await c.fetch('/RegCourseMVCD/Main/_CoursesSelected')).text();
+    const timetable = await (await c.fetch('/RegCourseMVCD/Main/_StuTimeList')).text();
+    assert(selected.includes('101067011') && !selected.includes('101067021'));
+    assert(timetable.includes(catalog['101067011'].name));
+  });
+
+  await test('v1.4 P1: six-question quiz grades complete answers, rejects partial input, and keeps course state', () => {
+    const c = createSandbox();
+    vm.runInContext(read('Scripts/practice-ui.js'), c);
+    const before = JSON.stringify(c.PracticeStore.get());
+    const quiz = c.PracticeUI.quiz;
+    assert.strictEqual(quiz.questions.length, 6);
+    const correct = { practiceQuiz0: '1', practiceQuiz1: '0', practiceQuiz2: '1', practiceQuiz3: '0', practiceQuiz4: '1', practiceQuiz5: '0' };
+    const result = quiz.grade(new c.FormData(correct));
+    assert.strictEqual(result.complete, true);
+    assert.strictEqual(result.score, 6);
+    assert.strictEqual(result.total, 6);
+    const incorrect = Object.fromEntries(Object.entries(correct).map(([k, v]) => [k, v === '1' ? '0' : '1']));
+    assert.strictEqual(quiz.grade(new c.FormData(incorrect)).score, 0);
+    assert.strictEqual(quiz.grade(new c.FormData()).missing, 6);
+    assert.strictEqual(quiz.grade(new c.FormData({ ...correct, practiceQuiz0: '2' })).complete, false);
+    assert.strictEqual(JSON.stringify(c.PracticeStore.get()), before);
+  });
+
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);
 }
 

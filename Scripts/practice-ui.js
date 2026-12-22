@@ -645,6 +645,116 @@
       ${cards}`;
   }
 
+  const QUIZ = [
+    {
+      question: '原課是「核定即退課」，新課仍待教師審核。原課先獲同意，會發生什麼事？',
+      options: ['等新課成功才退掉原課', '原課立即退掉，新課若失敗可能兩頭空'], answer: 1,
+      explanation: '核定即退課會立即移除原課，新課尚未成功就可能兩頭空；送出前先確認風險。',
+    },
+    {
+      question: '核定即加簽因衝堂或超學分暫時無法完成，排除限制後怎麼辦？',
+      options: ['系統會自動重試待完成的加簽', '必須先刪除申請再重填'], answer: 0,
+      explanation: '核定即加簽的待完成申請會在退課成功等條件排除後自動重試；仍須確認最終狀態。',
+    },
+    {
+      question: `退課後低於 ${(CFG.rules && CFG.rules.creditMin) || 12} 學分，該注意什麼？`,
+      options: ['退課一定會被系統阻擋', '退課可能成功，但本學期修課之學分成績皆不採計'], answer: 1,
+      explanation: '低學分警告不等於退課失敗。請確認選課結果與學分下限；正式規則以教務處公告為準。',
+    },
+    {
+      question: '併行期間想用登記新班擠退原班，原班的「優先保留」應如何處理？',
+      options: ['先取消勾選並儲存，再模擬分發', '只要登記新班就會自動取消'], answer: 0,
+      explanation: '原班仍設優先保留時，衝堂新班無法擠退原班；必須先取消並儲存。',
+    },
+    {
+      question: '限額體育課已獲教師同意，但人數已滿，是否已選上？',
+      options: ['教師同意就一定選上', '仍在候補，須等名額與其他限制排除'], answer: 1,
+      explanation: '核定同意不等於成功加簽；額滿時進入候補，請看確認狀態與選課清單。',
+    },
+    {
+      question: '加簽及退課的已異動科目數如何計算？',
+      options: ['分開計算，退課不佔加簽額度', '合併計算，退一門會用掉一門加簽額度'], answer: 0,
+      explanation: `加簽與退課分開統計；練習版加簽上限為學士 ${(CFG.rules && CFG.rules.changeLimit) || 6} 門、碩博 ${(CFG.rules && CFG.rules.gradChangeLimit) || 4} 門。`,
+    },
+  ];
+  function gradeQuiz(fd) {
+    const answers = QUIZ.map((q, i) => fd.get('practiceQuiz' + i));
+    const missing = answers.filter((value, i) => !/^[01]$/.test(String(value)) || !QUIZ[i].options[Number(value)]).length;
+    if (missing) return { complete: false, missing };
+    const correct = QUIZ.map((q, i) => Number(answers[i]) === q.answer);
+    return { complete: true, correct, score: correct.filter(Boolean).length, total: QUIZ.length };
+  }
+  function renderQuizTab() {
+    return `<p class="small text-muted">約 2 分鐘，先選完 6 題，再看答案解析。僅供非官方練習，正式規則以教務處公告為準。</p>
+      <form id="practiceQuizForm">
+        ${QUIZ.map((q, i) => `<fieldset class="border rounded p-3 mb-3">
+          <legend class="float-none w-auto fs-6">${i + 1}. ${esc(q.question)}</legend>
+          ${q.options.map((option, j) => `<div class="form-check">
+            <input class="form-check-input" type="radio" name="practiceQuiz${i}" id="practiceQuiz${i}-${j}" value="${j}">
+            <label class="form-check-label" for="practiceQuiz${i}-${j}">${esc(option)}</label>
+          </div>`).join('')}
+        </fieldset>`).join('')}
+        <button class="btn btn-primary" type="submit">看成績與解析</button>
+        <button class="btn btn-outline-secondary" type="reset">重新作答</button>
+      </form>
+      <div id="practiceQuizResult" class="mt-3" role="status" tabindex="-1"></div>`;
+  }
+  function renderScheduleTab() {
+    const state = window.PracticeStore.get();
+    const initial = state.initialSelected;
+    return `<p class="small text-muted">貼上本網站課程目錄中的九碼科號，以空白、逗號或換行分隔，重複科號會自動合併。學分採練習版設定，請勿視為正式學分證明。</p>
+      <label class="form-label" for="practiceInitialCodes">我的初始課表</label>
+      <textarea class="form-control" id="practiceInitialCodes" rows="6" aria-describedby="practiceInitialHelp">${esc(initial ? initial.map(s => s.code).join('\n') : '')}</textarea>
+      <p class="small mt-2" id="practiceInitialHelp">目前起點：${initial ? `自訂課表（${initial.length} 門）` : '網站預設課表'}。套用會清除本機加簽、退課及分發紀錄，回到登記階段。重設練習會保留自訂起點；情境包仍使用固定課表。</p>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-primary" id="practiceInitialPreviewBtn">檢查課表</button>
+        <button type="button" class="btn btn-primary" id="practiceInitialApplyBtn" disabled>套用並重新開始</button>
+        <button type="button" class="btn btn-outline-secondary" id="practiceInitialDefaultBtn">還原網站預設課表</button>
+      </div>
+      <div id="practiceInitialResult" class="mt-3" role="status"></div>`;
+  }
+  function initGuideExercises() {
+    const input = document.getElementById('practiceInitialCodes');
+    const output = document.getElementById('practiceInitialResult');
+    const apply = document.getElementById('practiceInitialApplyBtn');
+    let checkedText = null;
+    input.addEventListener('input', () => { checkedText = null; apply.disabled = true; output.textContent = '科號已變更，請重新檢查課表。'; });
+    document.getElementById('practiceInitialPreviewBtn').addEventListener('click', () => {
+      const result = window.PracticeStore.previewInitialSchedule(input.value);
+      checkedText = result.success ? input.value : null;
+      apply.disabled = !result.success;
+      output.innerHTML = result.success
+        ? `<div class="alert alert-info">${result.codes.length} 門課，共 ${result.credits} 學分（練習版）。</div>` +
+          result.warnings.map(w => `<p class="text-danger">${esc(w)}</p>`).join('') +
+          (result.conflicts.length ? `<p class="fw-bold">課表衝堂（仍可套用供演練）：</p><ul>${result.conflicts.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p>未偵測到課表衝堂。</p>')
+        : `<div class="alert alert-danger"><ul class="mb-0">${result.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
+    });
+    apply.addEventListener('click', () => {
+      if (checkedText === null || checkedText !== input.value) return;
+      if (!confirm('確定套用自訂初始課表並清除目前所有加簽、退課、分發及異動紀錄？')) return;
+      const result = window.PracticeStore.importInitialSchedule(input.value);
+      if (result.success) window.location.reload();
+    });
+    document.getElementById('practiceInitialDefaultBtn').addEventListener('click', () => {
+      if (!confirm('確定還原網站預設課表並清除目前練習紀錄？')) return;
+      window.PracticeStore.restoreDefaultSchedule();
+      window.location.reload();
+    });
+    const form = document.getElementById('practiceQuizForm');
+    const feedback = document.getElementById('practiceQuizResult');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const result = gradeQuiz(new FormData(form));
+      feedback.innerHTML = result.complete
+        ? `<p class="fw-bold">答對 ${result.score} / ${result.total} 題</p>` + QUIZ.map((q, i) =>
+          `<p><strong>${i + 1}. ${result.correct[i] ? '答對' : '再想想'}：${esc(q.options[q.answer])}</strong><br>${esc(q.explanation)}</p>`).join('')
+        : `<p>還有 ${result.missing} 題未作答，請完成後再看解析。</p>`;
+      feedback.focus();
+    });
+    form.addEventListener('reset', () => { feedback.textContent = ''; });
+    form.addEventListener('change', () => { feedback.textContent = ''; });
+  }
+
   function injectGuideDrawer() {
     if (!isRegSubPage() || document.getElementById('practiceGuideDrawer')) return;
     const wrap = document.createElement('div');
@@ -673,12 +783,20 @@
             <li class="nav-item" role="presentation">
               <button class="nav-link" id="pg-timeline-tab" data-bs-toggle="tab" data-bs-target="#pg-timeline-pane" type="button" role="tab">時程與規則速查</button>
             </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="pg-schedule-tab" data-bs-toggle="tab" data-bs-target="#pg-schedule-pane" type="button" role="tab" aria-controls="pg-schedule-pane" aria-selected="false">我的課表</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="pg-quiz-tab" data-bs-toggle="tab" data-bs-target="#pg-quiz-pane" type="button" role="tab" aria-controls="pg-quiz-pane" aria-selected="false">2 分鐘小測驗</button>
+            </li>
           </ul>
           <div class="tab-content">
             <div class="tab-pane fade show active" id="pg-missions-pane" role="tabpanel"></div>
             <div class="tab-pane fade" id="pg-presets-pane" role="tabpanel">${renderPresetsTab()}</div>
             <div class="tab-pane fade" id="pg-matrix-pane" role="tabpanel"></div>
             <div class="tab-pane fade" id="pg-timeline-pane" role="tabpanel">${renderTimelineTab()}</div>
+            <div class="tab-pane fade" id="pg-schedule-pane" role="tabpanel" aria-labelledby="pg-schedule-tab">${renderScheduleTab()}</div>
+            <div class="tab-pane fade" id="pg-quiz-pane" role="tabpanel" aria-labelledby="pg-quiz-tab">${renderQuizTab()}</div>
           </div>
         </div>
       </div>`;
@@ -686,6 +804,7 @@
 
     // 委派點擊與選單事件（避免內嵌字串逃脫風險）
     const drawer = document.getElementById('practiceGuideDrawer');
+    initGuideExercises();
     drawer.addEventListener('click', function (e) {
       const preset = e.target.closest('[data-load-preset]');
       if (preset && window.practiceLoadPreset) {
@@ -922,5 +1041,5 @@
     });
   });
 
-  window.PracticeUI = { initQueryFill, refresh: refreshLiveState, showToast, syncFooterOffset };
+  window.PracticeUI = { quiz: { questions: QUIZ, grade: gradeQuiz }, initQueryFill, refresh: refreshLiveState, showToast, syncFooterOffset };
 })();

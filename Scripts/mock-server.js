@@ -47,6 +47,7 @@
   // ---------------- 資料 ----------------
   function fresh() {
     return {
+      initialSelected: null,
       stage: 'register',
       level: 'undergrad',
       selected: INITIAL_SELECTED.map(s => ({ ...s, reserve: true, note: '' })),
@@ -77,6 +78,9 @@
     ['csl', 'wl', 'tl', 'fdl', 'cal', 'cdl', 'log'].forEach(k => {
       merged[k] = Array.isArray(raw[k]) ? raw[k] : [];
     });
+    merged.initialSelected = Array.isArray(raw.initialSelected) && raw.initialSelected.length &&
+      raw.initialSelected.every(s => s && /^\d{9}$/.test(s.code) && COURSE_CATALOG[s.code])
+      ? raw.initialSelected.map(s => ({ code: s.code, channel: '自訂初始課表', room: '', reserve: true, note: '' })) : null;
     merged.fullCourses = Array.isArray(raw.fullCourses) ? raw.fullCourses : DEFAULT_FULL.slice();
     merged.downloadedConflicts = Boolean(raw.downloadedConflicts);
     merged.allocationRan = Boolean(raw.allocationRan);
@@ -1085,7 +1089,10 @@
   }
   function loadPreset(presetId) {
     if (!PRESET_IDS.includes(presetId)) return false;
+    load();
+    const initialSelected = S.initialSelected;
     S = fresh();
+    S.initialSelected = initialSelected;
     if (presetId === 'swap-retry') {
       S.stage = 'confirm';
       S.cal.push(makeEntry('cal', '101067011', '換班改選陳英傑老師', T.AGREE, T.WAIT_CLASH));
@@ -1142,15 +1149,54 @@
     save();
     return S.timetablePreview;
   }
-  function resetAll() {
-    localStorage.removeItem(STORE_KEY);
+  function previewInitialSchedule(text) {
+    const codes = [...new Set(String(text || '').trim().split(/[\s,，]+/).filter(Boolean))];
+    const errors = [];
+    if (!codes.length) errors.push('請輸入至少一門課程的九碼科號。');
+    codes.forEach(code => {
+      if (!/^\d{9}$/.test(code)) errors.push(`${code}：科號須為九碼數字。`);
+      else if (!C(code)) errors.push(`${code}：查無此課，請先從課程查詢頁確認科號。`);
+      else if (C(code).ended) errors.push(`${code}：課程已結束。`);
+    });
+    if (errors.length) return { success: false, errors };
+    const credits = codes.reduce((sum, code) => sum + credit(code), 0);
+    const conflicts = [];
+    codes.forEach((code, i) => codes.slice(i + 1).forEach(other => {
+      const reason = clash(code, other);
+      if (reason) conflicts.push(`${label(code)}／${label(other)}：${reason}`);
+    }));
+    const warnings = [];
+    if (credits < CREDIT_MIN) warnings.push(msg('CREDIT_UNDER_INVALID', '低於學分下限，本學期修課之學分成績皆不採計。'));
+    if (credits > CREDIT_MAX) warnings.push(`超過 ${CREDIT_MAX} 學分上限，請在演練時調整。`);
+    return { success: true, codes, credits, conflicts, warnings };
+  }
+  function importInitialSchedule(text) {
+    const result = previewInitialSchedule(text);
+    if (!result.success) return result;
     load();
-    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('practice:updated', { detail: S }));
+    const level = S.level;
+    S = fresh();
+    S.level = level;
+    S.initialSelected = result.codes.map(code => ({ code, channel: '自訂初始課表', room: '', reserve: true, note: '' }));
+    S.selected = S.initialSelected.map(s => ({ ...s }));
+    save();
+    return result;
+  }
+  function resetAll(useDefault = false) {
+    load();
+    const initialSelected = useDefault ? null : S.initialSelected;
+    S = fresh();
+    if (initialSelected) {
+      S.initialSelected = initialSelected;
+      S.selected = initialSelected.map(s => ({ ...s }));
     }
+    save();
   }
   window.PracticeStore = {
     get: () => { load(); return S; },
+    previewInitialSchedule,
+    importInitialSchedule,
+    restoreDefaultSchedule: () => resetAll(true),
     review,
     reviewAll,
     undoReview,
@@ -1217,7 +1263,9 @@
     }
   };
   window.practiceReset = function () {
-    if (!confirm('要清除所有練習紀錄，從頭開始嗎？')) return;
+    load();
+    const start = S.initialSelected ? '自訂初始課表' : '網站預設課表';
+    if (!confirm(`要清除所有練習紀錄，從${start}重新開始嗎？`)) return;
     resetAll();
     location.reload();
   };
