@@ -522,7 +522,7 @@
           <div class="practice-timeline-card">
             <div class="badge bg-secondary mb-1">開學第 1–6 天</div>
             <div class="fw-bold">加退選（作業不變、時程縮短）</div>
-            <div class="small text-muted mt-1">「遞補＋登記」合計上限 50 科；每日 17:00 系統關閉 2 小時進行遞補分發。第 4–6 天與加簽暨退課登記併行。</div>
+            <div class="small text-muted mt-1">第 1–3 天可在頁尾選擇「加退選」，首度進入帶入兩門示範初選落選課至遞補；可於遞補清單展開設定取代。「遞補＋登記」合計上限 50 科；每日 17:00 系統關閉 2 小時進行遞補分發。第 4–6 天與加簽暨退課登記併行。</div>
           </div>
         </div>
         <div class="col-md-6">
@@ -842,7 +842,7 @@
 
   function handleOneClickFill(kind, code, reason) {
     const S = window.PracticeStore ? window.PracticeStore.get() : null;
-    if (kind === 'csl' && S && S.stage !== 'overlap') {
+    if (kind === 'csl' && S && S.stage !== 'overlap' && S.stage !== 'adddrop') {
       if (confirm('操作「登記清單」需在「0 併行(第4-6天)」階段，要立即切換並重新載入嗎？')) {
         window.practiceSetStage('overlap');
       }
@@ -907,7 +907,7 @@
     const container = document.getElementById('cslDiv');
     if (!container || !window.PracticeStore) return;
     const apply = () => {
-      if (window.PracticeStore.get().stage !== 'overlap') return;
+      if (!window.PracticeStore.isAddDropOpen()) return;
       // 官方腳本在併行階段隱藏此區；練習版額外顯示，並明確標示延伸工具。
       const batch = document.getElementById('practiceCslBatchBlock');
       const sequence = document.getElementById('cslSeqDiv');
@@ -1004,7 +1004,7 @@
     const strip = document.getElementById('practiceLiveStatus');
     if (strip) {
       const lowCls = credits < cMin ? 'text-danger fw-bold' : '';
-      const shortStage = { overlap: '併行', register: '登記', review: '教師審核', confirm: '學生確認' }[S.stage] || stageLabel;
+      const shortStage = { adddrop: '加退選', overlap: '併行', register: '登記', review: '教師審核', confirm: '學生確認' }[S.stage] || stageLabel;
       strip.innerHTML =
         `<span class="practice-current-stage">階段：${esc(shortStage)}</span>` +
         `<span>${esc(stu.label || (S.level === 'grad' ? '碩博班' : '學士班'))}</span>` +
@@ -1088,7 +1088,14 @@
       new ResizeObserver(() => syncFooterOffset()).observe(footer);
     }
     window.addEventListener('resize', syncFooterOffset);
+    // 點擊中捲動會讓 pointerup 落到其他元素，取消原本的 click。
+    // 指標操作沿用使用者點擊位置，鍵盤／程式焦點仍避讓固定導覽與頁尾。
+    let pointerFocusTarget = null;
+    document.addEventListener('pointerdown', e => { pointerFocusTarget = e.target; }, true);
+    document.addEventListener('pointerup', () => { setTimeout(() => { pointerFocusTarget = null; }, 0); }, true);
+    document.addEventListener('pointercancel', () => { pointerFocusTarget = null; }, true);
     document.addEventListener('focusin', e => {
+      if (pointerFocusTarget && e.target.contains(pointerFocusTarget)) return;
       if (!e.target.matches('input, select, textarea, button, a[href]') || !e.target.closest('#practiceMainContent')) return;
       const rect = e.target.getBoundingClientRect();
       const nav = document.getElementById('mainNav');

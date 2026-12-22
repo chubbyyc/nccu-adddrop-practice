@@ -19,11 +19,12 @@ async function test(name, fn) {
   console.log(`  PASS  ${name}`);
 }
 
-function createSandbox() {
+function createSandbox(clock) {
   const storage = {};
   const events = [];
   let lastBlobText = '';
   const ctx = {
+    ...(clock ? { Date: class extends Date { static now() { return clock.value; } } } : {}),
     console,
     setTimeout: fn => fn(),
     Blob: class { constructor(parts) { lastBlobText = parts.join(''); } },
@@ -375,6 +376,7 @@ async function main() {
 
   await test('v1.4: save selected retries approved adds, persists before event, and warns after final credits', async () => {
     P.loadPreset('swap-retry');
+    P.setStage('overlap');
     let state = P.get();
     const form = {};
     state.selected.forEach((s, i) => { form['csReserveCB' + (i + 1)] = 'true'; });
@@ -388,6 +390,7 @@ async function main() {
     assert(!event.persisted.selected.some(s => s.code === '101067021'));
     assert.strictEqual(event.persisted.cdl.length, 0);
     P.loadPreset('quota-and-under-credit');
+    P.setStage('overlap');
     state = P.get();
     const dropRow = state.selected.findIndex(s => s.code === '101066001') + 1;
     const low = await (await api('saveCoursesSelected', await snapshotForm(ctx, '_CoursesSelected', { ['csDropCB' + dropRow]: 'true' }))).json();
@@ -533,6 +536,7 @@ async function main() {
     for (const key of ['csl', 'wl', 'cal', 'cdl', 'fdl', 'log']) assert.strictEqual(state[key].length, 0);
     assert.strictEqual(state.addDone + state.dropDone, 0);
     const snapshot = JSON.stringify(state.initialSelected);
+    store.setStage('overlap');
     await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' }) });
     assert.strictEqual(store.get().selected.length, 1);
     assert.strictEqual(JSON.stringify(store.get().initialSelected), snapshot);
@@ -592,6 +596,7 @@ async function main() {
     const missing = await (await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: new c.FormData({ csDropCB1: 'true' }) })).json();
     assert(missing.alertMessage.includes('清單已更新'));
     assert.strictEqual(JSON.stringify(store.get()), before);
+    store.setStage('overlap');
     const fresh = await snapshotForm(c, '_CoursesSelected', { csDropCB1: 'true' });
     await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: fresh });
     assert.strictEqual(store.get().selected.map(x => x.code).join(','), '206057001');
@@ -639,6 +644,7 @@ async function main() {
     store.loadPreset('swap-retry');
     await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete', { body: JSON.stringify({ colSub: '101067021' }) });
     const row = store.get().selected.findIndex(x => x.code === '101067011') + 1;
+    store.setStage('overlap');
     await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected', { body: await snapshotForm(c, '_CoursesSelected', { ['csDropCB' + row]: 'true' }) });
     const before = JSON.stringify(store.get());
     assert.strictEqual(store.previewUndoReview('cdl', '101067021').allowed, false);
@@ -737,6 +743,247 @@ async function main() {
     const stale = await (await c.fetch('/RegCourseMVCD/Main/saveWaitingList', { body: old })).json();
     assert(stale.alertMessage.includes('清單已更新'));
     assert.strictEqual(JSON.stringify(store.get()), before);
+  });
+
+
+  await test('Manual I: days 1-3 import initial failures once, keep add applications separate, and carry to overlap', async () => {
+    const c = createSandbox(), p = c.PracticeStore;
+    p.setStage('adddrop');
+    let state = p.get();
+    assert.equal(state.wl.length, 2);
+    assert.equal(state.cal.length, 0);
+    assert.equal((await (await c.fetch('/RegCourseMVCD/Main/getCourseRole')).json()).courseSelect, 'secondon');
+    assert.equal(p.importInitialFailures('032002021 032002021').success, true);
+    assert.equal(p.get().wl.length, 1);
+    const prior = JSON.stringify(p.get());
+    assert.equal(p.importInitialFailures('000000000').success, false);
+    assert.equal(JSON.stringify(p.get()), prior);
+    await c.fetch('/RegCourseMVCD/Main/addCourseAddingList', {body:new c.FormData({calAddTB:'002348001',calAddReasonTB:'尚未開放'})});
+    assert.equal(p.get().cal.length, 0);
+    await c.fetch('/RegCourseMVCD/Main/addBatchCourseSelectingList', {body:new c.FormData({cslAddBatchTB:'032002011'})});
+    assert.equal(p.get().csl.length, 1);
+    const result=p.runAllocation();
+    assert.equal(result.enrolled.length, 1);
+    assert(p.get().selected.some(x=>x.code==='032002011'));
+    assert(p.get().wl.some(x=>x.code==='032002021'));
+    p.setStage('overlap'); p.setStage('adddrop');
+    assert.equal(p.get().wl.length, 1, 'stage switching must not re-import removed failures');
+    assert.equal(p.get().cal.length, 0);
+    const html=await (await c.fetch('/RegCourseMVCD/Main/_WaitingList')).text();
+    assert(html.includes('初選落選資料'));
+  });
+
+  // Fixture identity, times and credits are deliberately synthetic; expected outcomes come from manual IV-6.
+  for (const [dropAuto,addAuto] of [[false,false],[true,true],[false,true],[true,false]]) {
+    for (const [dropAgree,addAgree] of [[true,true],[true,false],[false,true]]) {
+      await test(`Manual IV-6 matrix: drop ${dropAuto?'auto':'confirm'}, add ${addAuto?'auto':'confirm'}, approvals ${dropAgree}/${addAgree}`, async () => {
+        for (const confirmDrop of [false,true]) {
+          for (const addFirst of [false,true]) {
+            const c=createSandbox(), p=c.PracticeStore;
+            const catalog=vm.runInContext('COURSE_CATALOG',c);
+            catalog['101067021'].dropConfirm=dropAuto?'核定即退課':'學生確認退課';
+            catalog['101067011'].addConfirm=addAuto?'核定即加簽':'學生確認加簽';
+            // Isolate a real conflicting pair; keep credits out of the way of the matrix's conflict condition.
+            const state=p.get();state.selected=state.selected.filter(x=>x.code==='101067021');
+            c._storage['nccu-adddrop-practice-v3']=JSON.stringify(state);
+            for (const [kind,code] of [['cal','101067011'],['cdl','101067021']]) {
+              await c.fetch('/RegCourseMVCD/Main/'+(kind==='cal'?'addCourseAddingList':'addCourseDeletingList'), {body:new c.FormData({[kind+'AddTB']:code,[kind+'AddReasonTB']:'手冊組合驗證'})});
+            }
+            assert.equal(p.get().cal.length,1);assert.equal(p.get().cdl.length,1);
+            p.setStage('review');
+            for (const kind of (addFirst?['cal','cdl']:['cdl','cal'])) p.review(kind,kind==='cal'?'101067011':'101067021',kind==='cal'?addAgree:dropAgree);
+            p.setStage('confirm');
+            // Trying to add before dropping must never select conflicting courses.
+            const add=()=>c.fetch('/RegCourseMVCD/Main/confirmCourseAdd',{body:JSON.stringify({colSub:'101067011'})});
+            await add();
+            assert(p.get().selected.length<=1);
+            if (confirmDrop) await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete',{body:JSON.stringify({colSub:'101067021'})});
+            await add();
+            const dropped=dropAgree&&(dropAuto||confirmDrop);
+            const added=addAgree&&dropped;
+            const actual=p.get();
+            assert.equal(actual.selected.some(x=>x.code==='101067021'),!dropped);
+            assert.equal(actual.selected.some(x=>x.code==='101067011'),added);
+            assert.equal(actual.addDone,Number(added));assert.equal(actual.dropDone,Number(dropped));
+            assert.equal(actual.cal[0].confirm,added?'課程已成功加簽':!addAgree?'':addAuto?'核定同意，待完成加簽：衝堂。退課成功後將自動重試。':'pending');
+            assert.equal(actual.cdl[0].confirm,dropped?'退課成功':!dropAgree?'':'pending');
+          }
+        }
+      });
+    }
+  }
+
+  await test('Manual III: eligible approval keeps its queue time and a released seat serves only the earliest waiter', async () => {
+    const clock={value:1000},c=createSandbox(clock),p=c.PracticeStore;
+    p.addDemoWaiter('002348001');
+    clock.value=2000;
+    await c.fetch('/RegCourseMVCD/Main/addCourseAddingList',{body:new c.FormData({calAddTB:'002348001',calAddReasonTB:'候補演練'})});
+    p.review('cal','002348001',true);
+    assert.equal(p.get().cal[0].approvedAt,2000);
+    assert.equal(p.get().cal[0].queueEnteredAt,2000);
+    assert.equal(p.limitedQueueInfo('002348001').position,2);
+    clock.value=3000;p.addDemoWaiter('002348001');
+    assert.equal(p.get().cal[0].queueEnteredAt,2000);
+    assert.equal(p.limitedQueueInfo('002348001').waiting,3);
+    p.releaseSeat('002348001');
+    assert.equal(p.limitedQueueInfo('002348001').position,1);
+    assert.equal(p.limitedQueueInfo('002348001').demoEnrolled,1);
+    assert(!p.get().selected.some(x=>x.code==='002348001'));
+    p.releaseSeat('002348001');
+    assert(p.get().selected.some(x=>x.code==='002348001'));
+    assert.equal(p.limitedQueueInfo('002348001').available,0);
+    assert.equal(p.limitedQueueInfo('002348001').waiting,1);
+  });
+
+  await test('Manual III: conflict blocks queue admission; resolving it starts a new time behind already eligible waiters', async () => {
+    const clock={value:1000},c=createSandbox(clock),p=c.PracticeStore;
+    const catalog=vm.runInContext('COURSE_CATALOG',c);
+    const state=p.get(); state.selected=[{code:'206079001',reserve:true,channel:'示範'}];
+    catalog['002348001'].time=catalog['206079001'].time;
+    c._storage['nccu-adddrop-practice-v3']=JSON.stringify(state);
+    await c.fetch('/RegCourseMVCD/Main/addCourseAddingList',{body:new c.FormData({calAddTB:'002348001',calAddReasonTB:'先核定但衝堂'})});
+    p.review('cal','002348001',true);
+    assert.equal(p.get().cal[0].queueEnteredAt,undefined);
+    assert.equal(p.limitedQueueInfo('002348001').waiting,0);
+    clock.value=2000;p.addDemoWaiter('002348001');
+    clock.value=3000;p.setStage('overlap');
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected',{body:await snapshotForm(c,'_CoursesSelected',{csDropCB1:'true'})});
+    assert.equal(p.get().cal[0].approvedAt,1000);
+    assert.equal(p.get().cal[0].queueEnteredAt,3000);
+    assert.equal(p.limitedQueueInfo('002348001').position,2);
+    p.releaseSeat('002348001');assert(!p.get().selected.some(x=>x.code==='002348001'));
+    p.releaseSeat('002348001');assert(p.get().selected.some(x=>x.code==='002348001'));
+  });
+
+  await test('Queue reload, undo and legacy waiting records never invent approval times or leave ghost waiters', async () => {
+    const c=createSandbox(),p=c.PracticeStore;
+    await c.fetch('/RegCourseMVCD/Main/addCourseAddingList',{body:new c.FormData({calAddTB:'002348001',calAddReasonTB:'候補'})});
+    p.review('cal','002348001',true);
+    const joined=p.get().cal[0].queueEnteredAt;
+    assert.equal(p.get().cal[0].queueEnteredAt,joined);
+    assert(p.undoReview('cal','002348001'));
+    assert.equal(p.limitedQueueInfo('002348001').waiting,0);
+    p.releaseSeat('002348001');assert(!p.get().selected.some(x=>x.code==='002348001'));
+    const state=p.get();state.fullCourses.push('002348001');state.seatAvailability['002348001']=0;
+    state.cal[0].result='同意。';state.cal[0].confirm='核定同意，候補中：課程人數已額滿。';
+    delete state.cal[0].approvedAt;c._storage['nccu-adddrop-practice-v3']=JSON.stringify(state);
+    p.releaseSeat('002348001');
+    assert.equal(p.get().cal[0].approvedAt,undefined);
+    assert(p.get().selected.some(x=>x.code==='002348001'));
+  });
+
+
+  await test('Manual I/II: self-drop and waiting-list changes reject closed periods even with a fresh snapshot', async () => {
+    const c=createSandbox(),p=c.PracticeStore;
+    for (const stage of ['register','review','confirm']) {
+      p.setStage(stage);
+      const before=JSON.stringify(p.get());
+      const r=await (await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected',{body:await snapshotForm(c,'_CoursesSelected',{csDropCB2:'true'})})).json();
+      assert(r.alertMessage.includes('加退選'));
+      const wl=await (await c.fetch('/RegCourseMVCD/Main/saveWaitingList',{body:await snapshotForm(c,'_WaitingList')})).json();
+      assert(wl.alertMessage.includes('加退選'));
+      assert.equal(JSON.stringify(p.get()),before);
+    }
+  });
+
+  await test('Limited seats and dependent queue metadata roll back atomically, and later queue changes block undo', async () => {
+    for (const undoAddFirst of [false,true]) {
+      const c=createSandbox(),p=c.PracticeStore,catalog=vm.runInContext('COURSE_CATALOG',c);
+      catalog['002348001'].time=catalog['206079001'].time;
+      catalog['206079001'].dropConfirm='學生確認退課';
+      const state=p.get();state.selected=[{code:'206079001',reserve:true,channel:'示範'}];state.fullCourses=[];
+      c._storage['nccu-adddrop-practice-v3']=JSON.stringify(state);
+      for (const [kind,code] of [['cal','002348001'],['cdl','206079001']]) await c.fetch('/RegCourseMVCD/Main/'+(kind==='cal'?'addCourseAddingList':'addCourseDeletingList'),{body:new c.FormData({[kind+'AddTB']:code,[kind+'AddReasonTB']:'還原候補'})});
+      p.reviewAll('cal',true);p.reviewAll('cdl',true);p.setStage('confirm');
+      await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete',{body:JSON.stringify({colSub:'206079001'})});
+      assert.equal(p.limitedQueueInfo('002348001').available,0);
+      assert(p.get().selected.some(x=>x.code==='002348001'));
+      if (undoAddFirst) assert(p.undoReview('cal','002348001'));
+      assert(p.undoReview('cdl','206079001'));
+      assert.equal(p.limitedQueueInfo('002348001').available,1);
+      assert.equal(p.limitedQueueInfo('002348001').waiting,0);
+      assert.equal(p.get().cal[0].queueEnteredAt,undefined);
+      assert.equal(p.get().selected[0].code,'206079001');
+      if (!undoAddFirst) {
+        p.review('cdl','206079001',true);
+        await c.fetch('/RegCourseMVCD/Main/confirmCourseDelete',{body:JSON.stringify({colSub:'206079001'})});
+        p.addDemoWaiter('002348001');
+        const before=JSON.stringify(p.get());
+        assert.equal(p.previewUndoReview('cdl','206079001').allowed,false);
+        assert.equal(p.undoReview('cdl','206079001'),false);
+        assert.equal(JSON.stringify(p.get()),before);
+      }
+    }
+  });
+
+  await test('Manual III: credit-blocked approval has no queue priority until sufficient credits become available', async () => {
+    const clock={value:1000},c=createSandbox(clock),p=c.PracticeStore;
+    const catalog=vm.runInContext('COURSE_CATALOG',c);
+    const state=p.get();
+    const codes=Object.keys(catalog).filter(x=>x!=='002348001').slice(0,9);
+    codes.forEach(x=>catalog[x].time='');catalog['002348001'].time='';
+    state.selected=codes.map(code=>({code,reserve:true,channel:'示範'}));
+    c._storage['nccu-adddrop-practice-v3']=JSON.stringify(state);
+    await c.fetch('/RegCourseMVCD/Main/addCourseAddingList',{body:new c.FormData({calAddTB:'002348001',calAddReasonTB:'學分待排除'})});
+    p.review('cal','002348001',true);
+    assert(p.get().cal[0].confirm.includes('超過學分'));
+    assert.equal(p.limitedQueueInfo('002348001').position,0);
+    clock.value=2000;p.addDemoWaiter('002348001');
+    clock.value=3000;p.setStage('overlap');
+    const form={};codes.slice(0,3).forEach((code,i)=>{catalog[code].canDrop=true;form['csDropCB'+(i+1)]='true';});
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected',{body:await snapshotForm(c,'_CoursesSelected',form)});
+    assert.equal(p.get().cal[0].queueEnteredAt,3000);
+    assert.equal(p.limitedQueueInfo('002348001').position,2);
+  });
+
+
+  await test('Synthetic seat releases respect capacity, can replace a demo occupant, and never remove the practice student', async () => {
+    const c=createSandbox(),p=c.PracticeStore,catalog=vm.runInContext('COURSE_CATALOG',c);
+    catalog['002348001'].limit='1';p.addDemoWaiter('002348001');
+    await c.fetch('/RegCourseMVCD/Main/addCourseAddingList',{body:new c.FormData({calAddTB:'002348001',calAddReasonTB:'一席名額'})});
+    p.review('cal','002348001',true);p.releaseSeat('002348001');
+    assert.equal(p.limitedQueueInfo('002348001').demoEnrolled,1);
+    assert.equal(p.limitedQueueInfo('002348001').position,1);
+    p.releaseSeat('002348001');assert(p.get().selected.some(x=>x.code==='002348001'));
+    assert.equal(p.limitedQueueInfo('002348001').demoEnrolled,0);
+    p.releaseSeat('002348001');assert.equal(p.get().addDone,1);
+    assert.equal(p.limitedQueueInfo('002348001').available,0);
+    assert(p.undoReview('cal','002348001'));
+    p.releaseSeat('002348001');p.releaseSeat('002348001');
+    assert.equal(p.limitedQueueInfo('002348001').available,1);
+  });
+
+  await test('Legacy limited-course drop journals without seat metadata refuse unsafe rollback', async () => {
+    const c=createSandbox(),p=c.PracticeStore,catalog=vm.runInContext('COURSE_CATALOG',c);
+    catalog['002348001'].time=catalog['206079001'].time;catalog['206079001'].dropConfirm='核定即退課';
+    const state=p.get();state.selected=[{code:'206079001',reserve:true,channel:'示範'}];state.fullCourses=[];
+    c._storage['nccu-adddrop-practice-v3']=JSON.stringify(state);
+    for (const [kind,code] of [['cal','002348001'],['cdl','206079001']]) await c.fetch('/RegCourseMVCD/Main/'+(kind==='cal'?'addCourseAddingList':'addCourseDeletingList'),{body:new c.FormData({[kind+'AddTB']:code,[kind+'AddReasonTB']:'舊版名額'})});
+    p.reviewAll('cal',true);p.reviewAll('cdl',true);
+    const legacy=p.get();delete legacy.cdl[0].undoDrop.limitedBefore;
+    c._storage['nccu-adddrop-practice-v3']=JSON.stringify(legacy);
+    const before=JSON.stringify(p.get());
+    assert.equal(p.previewUndoReview('cdl','206079001').allowed,false);
+    assert.equal(p.undoReview('cdl','206079001'),false);
+    assert.equal(JSON.stringify(p.get()),before);
+  });
+
+
+  await test('Local queue rechecks eligibility after another approval and removes newly conflicting waiters', async () => {
+    const clock={value:1000},c=createSandbox(clock),p=c.PracticeStore,catalog=vm.runInContext('COURSE_CATALOG',c);
+    const state=p.get();state.selected=[];c._storage['nccu-adddrop-practice-v3']=JSON.stringify(state);
+    catalog['206057001'].time=catalog['002348001'].time;catalog['206057001'].addConfirm='核定即加簽';catalog['206057001'].canDrop=true;
+    for (const code of ['002348001','206057001']) await c.fetch('/RegCourseMVCD/Main/addCourseAddingList',{body:new c.FormData({calAddTB:code,calAddReasonTB:'重新檢核候補資格'})});
+    p.review('cal','002348001',true);assert.equal(p.limitedQueueInfo('002348001').position,1);
+    clock.value=2000;p.review('cal','206057001',true);
+    assert.equal(p.limitedQueueInfo('002348001').position,0);
+    assert.equal(p.get().cal[0].queueEnteredAt,undefined);
+    assert(p.get().cal[0].confirm.includes('衝堂'));
+    clock.value=3000;p.addDemoWaiter('002348001');
+    clock.value=4000;p.setStage('overlap');
+    await c.fetch('/RegCourseMVCD/Main/saveCoursesSelected',{body:await snapshotForm(c,'_CoursesSelected',{csDropCB1:'true'})});
+    assert.equal(p.limitedQueueInfo('002348001').position,2);
+    assert.equal(p.get().cal[0].queueEnteredAt,4000);
   });
 
   console.log(`\n=== ALL ${passed} TESTS PASSED ===`);

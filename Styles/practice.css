@@ -628,3 +628,14 @@ html { scroll-behavior: auto !important; }
 
 a:not(.btn):not(.nav-link):not(.navbar-brand), .btn-link { color: #126f80; }
 .practice-order-actions .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* 查詢與教師表格保留欄寬；窄螢幕捲動表格，避免標題撐高或課名逐字斷行。 */
+.practice-teacher-page .regcourse-table thead th,
+.practice-query-page .regcourse-table thead th { white-space: nowrap; }
+.practice-teacher-page #listDiv td:nth-child(2) { min-width: 160px; }
+.practice-teacher-page #listDiv .table-responsive:focus-visible,
+.practice-query-page .table-responsive:focus-visible { outline: 2px solid #197b96; outline-offset: 2px; }
+@media (max-width: 767.98px) {
+  .practice-teacher-page #listDiv button[data-action],
+  #calDiv details .btn { min-height: 44px; }
+}
